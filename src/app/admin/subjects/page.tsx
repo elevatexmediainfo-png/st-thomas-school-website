@@ -1,1 +1,11 @@
-import { prisma } from "@/lib/prisma"; import { AdminContentModule } from "@/components/admin-content-module"; export default async function Subjects(){const records=await prisma.subject.findMany({orderBy:{sortOrder:"asc"}});return <AdminContentModule model="subjects" records={records as unknown as Array<Record<string,unknown>>}/>;}
+import { AdminContentModule } from "@/components/admin-content-module";
+import { requireAdmin } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
+
+type Query = { q?: string; edit?: string; new?: string; result?: string; error?: string; status?: string };
+
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  await requireAdmin("content");
+  const [records, query] = await Promise.all([prisma.subject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }), searchParams]);
+  return <AdminContentModule model="subjects" records={records} query={query} />;
+}

@@ -13,6 +13,7 @@ export type NoticeRecord = {
   imageUrl: string | null;
   imageAlt: string | null;
   documentUrl: string | null;
+  documentName?: string | null;
 };
 
 export type EventRecord = {
@@ -26,6 +27,7 @@ export type EventRecord = {
   featured: boolean;
   published: boolean;
   status: "upcoming" | "past";
+  phase: "today" | "upcoming" | "past";
   imageLabel: string;
   imageUrl: string | null;
   imageAlt: string | null;

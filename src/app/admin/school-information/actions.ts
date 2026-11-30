@@ -2,32 +2,36 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { logAudit, requireAdmin } from "@/lib/admin-auth";
 import { removeReplacedMedia } from "@/lib/media-cleanup";
 import { isSafeMediaReference } from "@/lib/media-validation";
 import { prisma } from "@/lib/prisma";
 
 const limits = {
-	schoolName: 160,
-	location: 250,
 	vision: 5000,
 	mission: 5000,
 	history: 12000,
+	aboutSchool: 12000,
+	motto: 200,
+	mottoSupportText: 1000,
+	establishmentYear: 20,
+	coreValues: 5000,
+	infrastructure: 12000,
 } as const;
 
 export async function updateSchoolInformation(formData: FormData) {
-	if (!(await auth())?.user) redirect("/admin/login");
+	const actor = await requireAdmin("content");
 
 	const value = (name: keyof typeof limits) => {
 		const entry = formData.get(name);
 		return typeof entry === "string" ? entry.trim() : "";
 	};
-	const schoolName = value("schoolName");
-	const location = value("location");
 	const vision = value("vision");
 	const mission = value("mission");
 	const history = value("history");
-	const values = { schoolName, location, vision, mission, history };
+	const values = { vision, mission, history, aboutSchool: value("aboutSchool"), motto: value("motto"), mottoSupportText: value("mottoSupportText"), establishmentYear: value("establishmentYear"), coreValues: value("coreValues"), infrastructure: value("infrastructure") };
+	// Core values: one per line, "Title | short description".
+	const coreValues = values.coreValues.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 20).map((line) => { const [title, ...rest] = line.split("|"); return { title: title.trim(), description: rest.join("|").trim() }; });
 	const previous = await prisma.schoolSetting.findUnique({
 		where: { id: "school" },
 		select: {
@@ -77,9 +81,6 @@ export async function updateSchoolInformation(formData: FormData) {
 		[media.galleryImageFiveUrl, media.galleryImageFiveKey, media.galleryImageFiveAlt],
 	];
 
-	if (Object.values(values).some((entry) => !entry)) {
-		redirect("/admin/school-information?error=required");
-	}
 	if (Object.entries(values).some(([key, entry]) => entry.length > limits[key as keyof typeof limits])) {
 		redirect("/admin/school-information?error=too-long");
 	}
@@ -87,7 +88,8 @@ export async function updateSchoolInformation(formData: FormData) {
 		redirect("/admin/school-information?error=invalid-media");
 	}
 
-	const data = { schoolName, address: location, vision, mission, schoolHistory: history, ...media };
+	const empty = (entry: string) => entry || null;
+	const data = { vision: empty(vision), mission: empty(mission), schoolHistory: empty(history), aboutSchool: empty(values.aboutSchool), motto: empty(values.motto), mottoSupportText: empty(values.mottoSupportText), establishmentYear: empty(values.establishmentYear), infrastructure: empty(values.infrastructure), coreValues: coreValues.length ? coreValues : [], ...media };
 	await prisma.schoolSetting.upsert({ where: { id: "school" }, create: { id: "school", ...data }, update: data });
 	for (const [oldKey, newKey] of [
 		[previous?.heroImageKey, media.heroImageKey], [previous?.introImageKey, media.introImageKey], [previous?.galleryImageOneKey, media.galleryImageOneKey],
@@ -95,5 +97,6 @@ export async function updateSchoolInformation(formData: FormData) {
 	] as Array<[string | null | undefined, string | null]>) await removeReplacedMedia(oldKey ?? null, newKey);
 
 	for (const path of ["/", "/about", "/about/vision-mission", "/about/principal-message", "/administration/principal", "/contact"]) revalidatePath(path);
+	await logAudit(actor, "update", "SchoolSetting", "website-content");
 	redirect("/admin/school-information?status=saved");
 }

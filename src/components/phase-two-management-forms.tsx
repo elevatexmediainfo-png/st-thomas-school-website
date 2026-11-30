@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminMediaField } from "@/components/admin-media-field";
+import { AdminImagesField, type GalleryImage } from "@/components/admin-images-field";
 import {
 	saveFaculty,
 	saveFacility,
@@ -13,6 +14,8 @@ type FacultyInput = {
 	department: string | null;
 	subject: string | null;
 	qualification: string | null;
+	experience?: string | null;
+	sortOrder?: number;
 	photoUrl: string | null;
 	photoKey: string | null;
 	photoAlt: string | null;
@@ -28,6 +31,9 @@ type FacilityInput = {
 	imageUrl: string | null;
 	imageKey: string | null;
 	imageAlt: string | null;
+	icon?: string | null;
+	images?: unknown;
+	sortOrder?: number;
 	status: string;
 };
 
@@ -58,6 +64,8 @@ export function FacultyForm({ member }: { member?: FacultyInput }) {
 			<label>Subject<input name="subject" maxLength={160} defaultValue={member?.subject ?? ""} /></label>
 			<label>Department<input name="department" maxLength={160} defaultValue={member?.department ?? ""} /></label>
 			<label>Qualification<input name="qualification" maxLength={240} defaultValue={member?.qualification ?? ""} /></label>
+			<label>Experience<input name="experience" maxLength={120} placeholder="e.g. 12 years" defaultValue={member?.experience ?? ""} /></label>
+			<label>Display order<input name="sortOrder" type="number" min={0} max={9999} defaultValue={member?.sortOrder ?? 0} /><small>Lower numbers appear first.</small></label>
 			<label>Staff group<select name="category" required defaultValue={member?.category ?? "TEACHING_FACULTY"}>{facultyCategories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
 			<AdminMediaField label="Faculty photo" urlName="photoUrl" keyName="photoKey" altName="photoAlt" initialUrl={member?.photoUrl} initialKey={member?.photoKey} initialAlt={member?.photoAlt} />
 			<PublicationSelect value={member?.status} />
@@ -70,14 +78,17 @@ export function FacultyForm({ member }: { member?: FacultyInput }) {
 export function FacilityForm({ facility }: { facility?: FacilityInput }) {
 	return <form className="admin-form" action={saveFacility}>
 		<input type="hidden" name="id" value={facility?.id ?? ""} />
-		<input type="hidden" name="category" value={facility?.category ?? ""} />
 		<div className="admin-form-grid">
 			<label>Facility name<input name="name" required maxLength={160} defaultValue={facility?.name ?? ""} /></label>
+			<label>Category<input name="category" maxLength={120} defaultValue={facility?.category ?? ""} placeholder="e.g. Learning spaces, Sports, Safety" /></label>
+			<label>Icon (optional emoji or short symbol)<input name="icon" maxLength={8} defaultValue={facility?.icon ?? ""} placeholder="📚" /></label>
+			<label>Display order<input name="sortOrder" type="number" min={0} max={9999} defaultValue={facility?.sortOrder ?? 0} /><small>Lower numbers appear first.</small></label>
 			<label>Description<textarea name="description" rows={5} defaultValue={facility?.description ?? ""} /></label>
-			<AdminMediaField label="Facility photo" urlName="imageUrl" keyName="imageKey" altName="imageAlt" initialUrl={facility?.imageUrl} initialKey={facility?.imageKey} initialAlt={facility?.imageAlt} />
+			<AdminMediaField label="Main photo" urlName="imageUrl" keyName="imageKey" altName="imageAlt" initialUrl={facility?.imageUrl} initialKey={facility?.imageKey} initialAlt={facility?.imageAlt} />
+			<AdminImagesField name="images" label="More photos" initial={Array.isArray(facility?.images) ? facility.images as GalleryImage[] : []} />
 			<PublicationSelect value={facility?.status} />
 		</div>
-		<p className="admin-form-note">Photos may be left blank. Draft and unpublished facilities are hidden from the public page.</p>
+		<p className="admin-form-note">Only publish facilities the school actually has. Draft and unpublished facilities are hidden from the public page.</p>
 		<div className="admin-form-actions"><button className="button button-dark" type="submit">{facility ? "Save changes" : "Add facility"}</button><Link className="button button-outline-dark" href="/admin/facilities">Cancel</Link></div>
 	</form>;
 }

@@ -1,23 +1,130 @@
 "use server";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { logAudit, requireAdmin } from "@/lib/admin-auth";
+import { contentModels, type ModelDef } from "@/lib/content-models";
+import { optional, text } from "@/lib/form";
+import { removeReplacedMedia } from "@/lib/media-cleanup";
+import { isSafeMediaReference } from "@/lib/media-validation";
 import { prisma } from "@/lib/prisma";
-import { $Enums } from "@/generated/prisma/client";
+import { parseSchoolDate } from "@/lib/school-time";
+import { readPublication } from "@/lib/visibility";
 
-async function admin() { if (!(await auth())?.user) redirect("/admin/login"); }
-const s=(v:FormDataEntryValue|null)=>typeof v==="string"?v.trim():"";
-const opt=(v:FormDataEntryValue|null)=>s(v)||null;
-const date=(v:FormDataEntryValue|null)=>{const x=s(v);if(!x)return null;const d=new Date(x);return Number.isNaN(d.getTime())?null:d;};
-const published=(f:FormData): $Enums.PublicationStatus=>f.get("published")==="on"?$Enums.PublicationStatus.PUBLISHED:$Enums.PublicationStatus.DRAFT;
-export async function saveContent(f:FormData){await admin();const model=s(f.get("model"));const id=opt(f.get("id"));const base={title:s(f.get("title")),name:s(f.get("name")),description:opt(f.get("description")),status:published(f)};if(model==="calendar"){const data={title:base.title,startDate:date(f.get("startDate"))??new Date(),endDate:date(f.get("endDate")),category:(s(f.get("category"))||"OTHER") as $Enums.CalendarCategory,description:base.description,venue:opt(f.get("venue")),isImportant:f.get("important")==="on",status:base.status}; id?await prisma.schoolCalendarItem.update({where:{id},data}):await prisma.schoolCalendarItem.create({data});revalidatePath("/admin/calendar");}
-else if(model==="academic-calendar"){const data={entryType:(s(f.get("entryType"))||"SESSION") as $Enums.AcademicEntryType,title:base.title,sessionName:opt(f.get("sessionName")),startDate:date(f.get("startDate")),endDate:date(f.get("endDate")),classes:opt(f.get("classes")),description:base.description,sortOrder:Number(s(f.get("sortOrder")))||0,status:base.status};id?await prisma.academicCalendarEntry.update({where:{id},data}):await prisma.academicCalendarEntry.create({data});revalidatePath("/admin/academic-calendar");}else if(model==="subjects"){const data={name:s(f.get("name")),shortName:opt(f.get("shortName")),className:opt(f.get("className")),department:opt(f.get("department")),description:base.description,sortOrder:Number(s(f.get("sortOrder")))||0,status:base.status};id?await prisma.subject.update({where:{id},data}):await prisma.subject.create({data});revalidatePath("/admin/subjects");}
-else if(model==="co-curricular"){const data={name:s(f.get("name")),category:s(f.get("category")),description:base.description,imageUrl:opt(f.get("imageUrl")),ageGroup:opt(f.get("ageGroup")),sortOrder:Number(s(f.get("sortOrder")))||0,status:base.status};id?await prisma.coCurricularActivity.update({where:{id},data}):await prisma.coCurricularActivity.create({data});revalidatePath("/admin/co-curricular");}
-else if(model==="sports"){const data={name:s(f.get("name")),category:s(f.get("category")),description:base.description,imageUrl:opt(f.get("imageUrl")),ageGroup:opt(f.get("ageGroup")),sortOrder:Number(s(f.get("sortOrder")))||0,status:base.status};id?await prisma.sport.update({where:{id},data}):await prisma.sport.create({data});revalidatePath("/admin/sports");}
-else if(model==="faculty"){const data={fullName:s(f.get("fullName")),designation:s(f.get("designation")),department:opt(f.get("department")),subject:opt(f.get("subject")),category:(s(f.get("category"))||"TEACHING_FACULTY") as $Enums.FacultyCategory,qualification:opt(f.get("qualification")),photoUrl:opt(f.get("photoUrl")),biography:base.description,sortOrder:Number(s(f.get("sortOrder")))||0,status:base.status};id?await prisma.facultyMember.update({where:{id},data}):await prisma.facultyMember.create({data});revalidatePath("/admin/faculty");revalidatePath("/administration/faculty-staff");}
-else if(model==="facilities"){const data={name:s(f.get("name")),category:s(f.get("category")),description:base.description,imageUrl:opt(f.get("imageUrl")),sortOrder:Number(s(f.get("sortOrder")))||0,status:base.status};id?await prisma.facility.update({where:{id},data}):await prisma.facility.create({data});revalidatePath("/admin/facilities");revalidatePath("/campus-facilities");}
-redirect(`/admin/${model}`);}
-export async function deleteContent(f:FormData){await admin();const model=s(f.get("model"));const id=s(f.get("id"));if(model==="calendar")await prisma.schoolCalendarItem.delete({where:{id}});if(model==="academic-calendar")await prisma.academicCalendarEntry.delete({where:{id}});if(model==="subjects")await prisma.subject.delete({where:{id}});if(model==="co-curricular")await prisma.coCurricularActivity.delete({where:{id}});if(model==="sports")await prisma.sport.delete({where:{id}});if(model==="faculty")await prisma.facultyMember.delete({where:{id}});if(model==="facilities")await prisma.facility.delete({where:{id}});revalidatePath(`/admin/${model}`);}
+type Delegate = {
+  create(args: { data: Record<string, unknown> }): Promise<{ id: string }>;
+  update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<{ id: string }>;
+  delete(args: { where: { id: string } }): Promise<Record<string, unknown>>;
+  findUnique(args: { where: { id: string } }): Promise<Record<string, unknown> | null>;
+};
 
+const delegates: Record<string, () => Delegate> = {
+  calendar: () => prisma.schoolCalendarItem as unknown as Delegate,
+  "academic-calendar": () => prisma.academicCalendarEntry as unknown as Delegate,
+  subjects: () => prisma.subject as unknown as Delegate,
+  "co-curricular": () => prisma.coCurricularActivity as unknown as Delegate,
+  sports: () => prisma.sport as unknown as Delegate,
+};
 
+function readImages(form: FormData, key: string) {
+  try {
+    const parsed: unknown = JSON.parse(text(form, key, 50000) || "[]");
+    if (!Array.isArray(parsed)) return null;
+    const images = parsed.slice(0, 30).map((raw) => {
+      const item = raw as Record<string, unknown>;
+      const url = typeof item.url === "string" ? item.url : "";
+      const k = typeof item.key === "string" && item.key ? item.key : null;
+      return isSafeMediaReference(url, k) && url ? { url, ...(k ? { key: k } : {}), alt: typeof item.alt === "string" ? item.alt.slice(0, 240) : "" } : null;
+    });
+    return images.includes(null) ? null : images;
+  } catch {
+    return null;
+  }
+}
 
+function buildData(def: ModelDef, form: FormData): Record<string, unknown> | string {
+  const data: Record<string, unknown> = {};
+  for (const field of def.fields) {
+    const max = field.max ?? 5000;
+    switch (field.type) {
+      case "text": case "textarea": case "richtext": {
+        const value = field.required ? text(form, field.name, max) : optional(form, field.name, max);
+        if (field.required && !value) return "required";
+        data[field.name] = value;
+        break;
+      }
+      case "select": {
+        const value = text(form, field.name, 60);
+        data[field.name] = field.options?.some(([v]) => v === value) ? value : field.options?.[0]?.[0];
+        break;
+      }
+      case "date": {
+        const value = parseSchoolDate(form.get(field.name));
+        if (field.required && !value) return "required";
+        data[field.name] = value;
+        break;
+      }
+      case "number": data[field.name] = Number.parseInt(text(form, field.name, 10), 10) || 0; break;
+      case "checkbox": data[field.name] = form.get(field.name) === "on"; break;
+      case "image": {
+        const url = optional(form, "imageUrl", 1000);
+        const key = optional(form, "imageKey", 300);
+        if (!isSafeMediaReference(url, key)) return "invalid";
+        Object.assign(data, { imageUrl: url, imageKey: key, imageAlt: optional(form, "imageAlt", 240) });
+        break;
+      }
+      case "images": {
+        const images = readImages(form, field.name);
+        if (!images) return "invalid";
+        data[field.name] = images;
+        break;
+      }
+    }
+  }
+  if (data.startDate instanceof Date && data.endDate instanceof Date && data.endDate < data.startDate) return "invalid";
+  if (def.hasStatus) data.status = readPublication(form.get("status"), "DRAFT");
+  return data;
+}
+
+export async function saveContent(form: FormData) {
+  const actor = await requireAdmin("content");
+  const model = text(form, "model", 40);
+  const def = contentModels[model];
+  if (!def) redirect("/admin?error=invalid");
+  const id = optional(form, "id", 64);
+  const back = (query: string): never => redirect(`/admin/${model}?${query}${id ? `&edit=${id}` : ""}`);
+  const data = buildData(def, form);
+  if (typeof data === "string") back(`error=${data}`);
+  const delegate = delegates[model]();
+  const record = data as Record<string, unknown>;
+  if (id) {
+    const existing = await delegate.findUnique({ where: { id } });
+    if (!existing) redirect(`/admin/${model}?error=not-found`);
+    await delegate.update({ where: { id }, data: record });
+    if ("imageKey" in record) await removeReplacedMedia((existing.imageKey as string | null) ?? null, (record.imageKey as string | null) ?? null);
+    await logAudit(actor, "update", model, id, String(record[def.titleField] ?? ""));
+  } else {
+    const created = await delegate.create({ data: record });
+    await logAudit(actor, "create", model, created.id, String(record[def.titleField] ?? ""));
+  }
+  revalidatePath(`/admin/${model}`);
+  if (def.publicPath) revalidatePath(def.publicPath);
+  redirect(`/admin/${model}?result=${id ? "saved" : "created"}`);
+}
+
+export async function deleteContent(form: FormData) {
+  const actor = await requireAdmin("content");
+  const model = text(form, "model", 40);
+  const def = contentModels[model];
+  const id = text(form, "id", 64);
+  if (!def || !id) redirect("/admin?error=invalid");
+  const delegate = delegates[model]();
+  const existing = await delegate.findUnique({ where: { id } });
+  if (!existing) redirect(`/admin/${model}?error=not-found`);
+  await delegate.delete({ where: { id } });
+  if (existing.imageKey) await removeReplacedMedia(existing.imageKey as string, null);
+  await logAudit(actor, "delete", model, id, String(existing[def.titleField] ?? ""));
+  revalidatePath(`/admin/${model}`);
+  if (def.publicPath) revalidatePath(def.publicPath);
+  redirect(`/admin/${model}?result=deleted`);
+}

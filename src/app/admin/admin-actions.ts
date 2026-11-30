@@ -1,4 +1,5 @@
 "use server";
+import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,8 +8,13 @@ import { prisma } from "@/lib/prisma";
 import { $Enums } from "@/generated/prisma/client";
 import { isSafeMediaReference } from "@/lib/media-validation";
 import { removeReplacedMedia } from "@/lib/media-cleanup";
+import { logAudit } from "@/lib/admin-auth";
+import { parseSchoolDate } from "@/lib/school-time";
+import { eventPhase } from "@/lib/event-schedule";
+import { readPublication } from "@/lib/visibility";
 
 async function requireAdmin() {
+  await requireAdminArea("content");
   const session = await auth();
   if (!session?.user) redirect("/admin/login");
   return session;
@@ -23,11 +29,15 @@ function optionalText(value: FormDataEntryValue | null) {
   return valueText || null;
 }
 
-function asDate(value: FormDataEntryValue | null) {
-  const valueText = text(value);
-  if (!valueText) return null;
-  const date = new Date(valueText);
-  return Number.isNaN(date.getTime()) ? null : date;
+// Form dates are school-local (IST); never parse them in the server's time zone.
+function asDate(value: FormDataEntryValue | null, endOfDay = false) {
+  return parseSchoolDate(value, { endOfDay });
+}
+
+function documentFields(formData: FormData) {
+  const documentUrl = optionalText(formData.get("documentUrl"));
+  const documentKey = optionalText(formData.get("documentKey"));
+  return { documentUrl, documentKey: documentUrl ? documentKey : null, documentName: documentUrl ? optionalText(formData.get("documentName"))?.slice(0, 160) ?? null : null };
 }
 
 function slugify(value: string) {
@@ -65,14 +75,18 @@ export async function createNotice(formData: FormData) {
     imageUrl,
     imageKey,
     imageAlt,
-    documentUrl: type === $Enums.NoticeType.NOTICE ? optionalText(formData.get("documentUrl")) : null,
-    status: formData.get("published") === "on" ? "PUBLISHED" as const : "DRAFT" as const,
-    isPinned: type === $Enums.NoticeType.NOTICE && formData.get("pinned") === "on",
-    isArchived: type === $Enums.NoticeType.NOTICE && formData.get("archived") === "on",
+    ...documentFields(formData),
+    status: readPublication(formData.get("status")),
+    isPinned: formData.get("pinned") === "on",
+    isArchived: formData.get("archived") === "on" || formData.get("status") === "ARCHIVED",
     publishDate,
+    expiresAt: asDate(formData.get("expiresAt")),
   };
+  if (data.status === "SCHEDULED" && !publishDate) redirect(`${path}/new?error=required`);
+  if (data.expiresAt && publishDate && data.expiresAt <= publishDate) redirect(`${path}/new?error=invalid`);
   try {
-    await prisma.notice.create({ data });
+    const created = await prisma.notice.create({ data });
+    await logAudit(await requireAdminArea("content"), "create", type, created.id, title);
   } catch (error) {
     if (isUniqueConstraintError(error)) redirect(`${path}?error=duplicate-slug`);
     throw error;
@@ -107,16 +121,18 @@ export async function updateNotice(formData: FormData) {
     imageUrl,
     imageKey,
     imageAlt,
-    status: formData.get("published") === "on" ? "PUBLISHED" as const : "DRAFT" as const,
+    status: readPublication(formData.get("status")),
     publishDate,
-    ...(type === $Enums.NoticeType.NOTICE ? {
-      documentUrl: optionalText(formData.get("documentUrl")),
-      isPinned: formData.get("pinned") === "on",
-      isArchived: formData.get("archived") === "on",
-    } : {}),
+    expiresAt: asDate(formData.get("expiresAt")),
+    ...documentFields(formData),
+    isPinned: formData.get("pinned") === "on",
+    isArchived: formData.get("archived") === "on" || formData.get("status") === "ARCHIVED",
   };
+  if (data.status === "SCHEDULED" && !publishDate) redirect(`${path}/${encodeURIComponent(id)}/edit?error=required`);
+  if (data.expiresAt && publishDate && data.expiresAt <= publishDate) redirect(`${path}/${encodeURIComponent(id)}/edit?error=invalid`);
   try {
     await prisma.notice.update({ where: { id }, data });
+    await logAudit(await requireAdminArea("content"), "update", type, id, title);
   } catch (error) {
     if (isUniqueConstraintError(error)) redirect(`${path}/${encodeURIComponent(id)}/edit?error=duplicate-slug`);
     throw error;
@@ -150,14 +166,17 @@ export async function createEvent(formData: FormData) {
   const category = text(formData.get("category"));
   const dateText = text(formData.get("eventDate"));
   const eventDate = asDate(formData.get("eventDate"));
+  const endDate = asDate(formData.get("endDate"));
+  if (endDate && (!eventDate || endDate < eventDate)) redirect("/admin/events?error=invalid");
   const imageUrl = optionalText(formData.get("imageUrl"));
   const imageKey = optionalText(formData.get("imageKey"));
   const imageAlt = optionalText(formData.get("imageAlt"));
   if (!title || !category) redirect("/admin/events?error=required");
   if ((dateText && !eventDate) || title.length > 200 || category.length > 120 || (imageAlt?.length ?? 0) > 240 || !isSafeMediaReference(imageUrl, imageKey)) redirect("/admin/events?error=invalid");
   try {
-    const event = await prisma.event.create({ data: { title, slug: slugify(text(formData.get("slug")) || title), description: optionalText(formData.get("description")), eventDate, eventTime: optionalText(formData.get("eventTime")), venue: optionalText(formData.get("venue")), category, imageUrl, imageKey, imageAlt, status: text(formData.get("status")) === "PAST" ? "PAST" : "UPCOMING", isFeatured: formData.get("featured") === "on", publication: formData.get("published") === "on" ? "PUBLISHED" : "DRAFT" } });
-    revalidatePath("/admin/events"); revalidatePath("/events"); revalidatePath(`/events/${event.slug}`); redirect("/admin/events?result=created");
+    const event = await prisma.event.create({ data: { title, slug: slugify(text(formData.get("slug")) || title), description: optionalText(formData.get("description")), eventDate, endDate, eventTime: optionalText(formData.get("eventTime")), endTime: optionalText(formData.get("endTime")), venue: optionalText(formData.get("venue")), category, imageUrl, imageKey, imageAlt, status: eventPhase({ eventDate, endDate, status: "UPCOMING" }) === "past" ? "PAST" : "UPCOMING", isFeatured: formData.get("featured") === "on", publication: readPublication(formData.get("publication")) } });
+    await logAudit(await requireAdminArea("content"), "create", "Event", event.id, title);
+    revalidatePath("/admin/events"); revalidatePath("/events"); revalidatePath("/"); revalidatePath(`/events/${event.slug}`); redirect("/admin/events?result=created");
   } catch (error) {
     if (isUniqueConstraintError(error)) redirect("/admin/events?error=duplicate-slug");
     throw error;
@@ -174,6 +193,8 @@ export async function updateEvent(formData: FormData) {
   const category = text(formData.get("category"));
   const dateText = text(formData.get("eventDate"));
   const eventDate = asDate(formData.get("eventDate"));
+  const endDate = asDate(formData.get("endDate"));
+  if (endDate && (!eventDate || endDate < eventDate)) redirect("/admin/events?error=invalid");
   const imageUrl = optionalText(formData.get("imageUrl"));
   const imageKey = optionalText(formData.get("imageKey"));
   const imageAlt = optionalText(formData.get("imageAlt"));
@@ -181,13 +202,14 @@ export async function updateEvent(formData: FormData) {
   if ((dateText && !eventDate) || title.length > 200 || category.length > 120 || (imageAlt?.length ?? 0) > 240 || !isSafeMediaReference(imageUrl, imageKey)) redirect(`/admin/events/${encodeURIComponent(id)}/edit?error=invalid`);
   const slug = slugify(text(formData.get("slug")) || title);
   try {
-    await prisma.event.update({ where: { id }, data: { title, slug, description: optionalText(formData.get("description")), eventDate, eventTime: optionalText(formData.get("eventTime")), venue: optionalText(formData.get("venue")), category, imageUrl, imageKey, imageAlt, status: text(formData.get("status")) === "PAST" ? "PAST" : "UPCOMING", isFeatured: formData.get("featured") === "on", publication: formData.get("published") === "on" ? "PUBLISHED" : "DRAFT" } });
+    await prisma.event.update({ where: { id }, data: { title, slug, description: optionalText(formData.get("description")), eventDate, endDate, eventTime: optionalText(formData.get("eventTime")), endTime: optionalText(formData.get("endTime")), venue: optionalText(formData.get("venue")), category, imageUrl, imageKey, imageAlt, status: eventPhase({ eventDate, endDate, status: "UPCOMING" }) === "past" ? "PAST" : "UPCOMING", isFeatured: formData.get("featured") === "on", publication: readPublication(formData.get("publication")) } });
   } catch (error) {
     if (isUniqueConstraintError(error)) redirect(`/admin/events/${encodeURIComponent(id)}/edit?error=duplicate-slug`);
     throw error;
   }
   await removeReplacedMedia(existing.imageKey, imageKey);
-  revalidatePath("/admin/events"); revalidatePath("/events");
+  await logAudit(await requireAdminArea("content"), "update", "Event", id, title);
+  revalidatePath("/admin/events"); revalidatePath("/events"); revalidatePath("/");
   if (existing.slug !== slug) revalidatePath(`/events/${existing.slug}`);
   revalidatePath(`/events/${slug}`);
   redirect("/admin/events?result=updated");

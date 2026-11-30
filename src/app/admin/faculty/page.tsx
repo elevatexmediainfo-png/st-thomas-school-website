@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import { AdminShell, AdminTableEmpty } from "@/components/admin-shell";
 import { AdminDeleteButton } from "@/components/admin-delete-button";
@@ -6,6 +7,7 @@ import { deleteFaculty } from "@/app/admin/phase-two-management-actions";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdminFacultyPage({ searchParams }: { searchParams: Promise<{ q?: string; department?: string; designation?: string; edit?: string; status?: string; error?: string }> }) {
+  await requireAdmin("content");
 	const filters = await searchParams;
 	const allMembers = await prisma.facultyMember.findMany({ orderBy: [{ sortOrder: "asc" }, { fullName: "asc" }] });
 	const query = filters.q?.trim().toLocaleLowerCase() ?? "";

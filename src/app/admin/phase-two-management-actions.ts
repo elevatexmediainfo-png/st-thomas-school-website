@@ -1,8 +1,8 @@
 "use server";
+import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { $Enums } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isSafeMediaReference } from "@/lib/media-validation";
@@ -12,7 +12,7 @@ import { validateLeadership, type LeadershipStatus } from "@/lib/leadership-vali
 import { isTrustedMediaUrl } from "@/lib/media-storage";
 
 async function requireAdmin() {
-	if (!(await auth())?.user) redirect("/admin/login");
+	await requireAdminArea("content");
 }
 
 function text(formData: FormData, name: string) {
@@ -54,6 +54,8 @@ export async function saveFaculty(formData: FormData) {
 		department: optionalText(formData, "department"),
 		subject: optionalText(formData, "subject"),
 		qualification: optionalText(formData, "qualification"),
+		experience: optionalText(formData, "experience")?.slice(0, 120) ?? null,
+		sortOrder: Math.max(0, Math.min(9999, Number.parseInt(text(formData, "sortOrder"), 10) || 0)),
 		photoUrl,
 		photoKey,
 		photoAlt,
@@ -85,6 +87,23 @@ export async function deleteFaculty(formData: FormData) {
 	redirect("/admin/faculty?status=deleted");
 }
 
+// Supporting photos: JSON [{ url, key?, alt }] from the multi-photo field; null when invalid.
+function facilityImages(formData: FormData): { url: string; key?: string; alt: string }[] | null {
+	try {
+		const parsed: unknown = JSON.parse(text(formData, "images") || "[]");
+		if (!Array.isArray(parsed)) return null;
+		const images = parsed.slice(0, 30).map((raw) => {
+			const item = (raw ?? {}) as Record<string, unknown>;
+			const url = typeof item.url === "string" ? item.url : "";
+			const key = typeof item.key === "string" && item.key ? item.key : null;
+			return url && isSafeMediaReference(url, key) ? { url, ...(key ? { key } : {}), alt: typeof item.alt === "string" ? item.alt.slice(0, 240) : "" } : null;
+		});
+		return images.includes(null) ? null : images as { url: string; key?: string; alt: string }[];
+	} catch {
+		return null;
+	}
+}
+
 export async function saveFacility(formData: FormData) {
 	await requireAdmin();
 	const id = text(formData, "id");
@@ -98,6 +117,8 @@ export async function saveFacility(formData: FormData) {
 		redirect(`/admin/facilities?error=invalid${id ? `&edit=${encodeURIComponent(id)}` : ""}`);
 	}
 
+	const images = facilityImages(formData);
+	if (images === null) redirect(`/admin/facilities?error=invalid${id ? `&edit=${encodeURIComponent(id)}` : ""}`);
 	const data = {
 		name,
 		category,
@@ -105,8 +126,12 @@ export async function saveFacility(formData: FormData) {
 		imageUrl,
 		imageKey,
 		imageAlt,
+		icon: optionalText(formData, "icon")?.slice(0, 8) ?? null,
+		images: images ?? [],
+		sortOrder: Math.max(0, Math.min(9999, Number.parseInt(text(formData, "sortOrder"), 10) || 0)),
 		status: statusValue(formData),
 	};
+
 	if (id) {
 		const existing = await prisma.facility.findUnique({ where: { id }, select: { imageKey: true } });
 		await prisma.facility.update({ where: { id }, data });

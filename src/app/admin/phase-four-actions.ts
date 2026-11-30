@@ -1,15 +1,16 @@
 "use server";
+import { submitEnquiry } from "@/app/enquiry-actions";
+import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { $Enums } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isSafeMediaReference } from "@/lib/media-validation";
 import { removeReplacedMedia, removeUnreferencedGalleryMedia } from "@/lib/media-cleanup";
 
 async function requireAdmin() {
-	if (!(await auth())?.user) redirect("/admin/login");
+	await requireAdminArea("content");
 }
 
 const text = (form: FormData, key: string) => {
@@ -155,35 +156,8 @@ export async function removeEnquiry(form: FormData) {
 	redirect("/admin/admissions/enquiries?result=deleted");
 }
 
-export async function saveContactInformation(form: FormData) {
-	await requireAdmin();
-	const email = optional(form, "email");
-	const links = ["websiteUrl", "mapLink", "instagramUrl", "facebookUrl", "youtubeUrl"].map((key) => [key, optional(form, key)] as const);
-	if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect("/admin/contact?error=email");
-	for (const [key, value] of links) {
-		if (!value) continue;
-		try {
-			const url = new URL(value);
-			if (url.protocol !== "https:") redirect(`/admin/contact?error=${key}`);
-		} catch {
-			redirect(`/admin/contact?error=${key}`);
-		}
-	}
-	const data = { schoolName: optional(form, "schoolName"), address: optional(form, "address"), phone: optional(form, "phone"), email, mapLink: optional(form, "mapLink"), websiteUrl: optional(form, "websiteUrl"), instagramUrl: optional(form, "instagramUrl"), facebookUrl: optional(form, "facebookUrl"), youtubeUrl: optional(form, "youtubeUrl") };
-	await prisma.schoolSetting.upsert({ where: { id: "school" }, create: { id: "school", ...data }, update: data });
-	for (const path of ["/", "/contact"]) revalidatePath(path);
-	redirect("/admin/contact?result=saved");
-}
 
+// Kept for compatibility; all public enquiries go through the validated, rate-limited handler.
 export async function submitAdmissionEnquiry(form: FormData) {
-	const applicantName = text(form, "guardianName");
-	const studentName = text(form, "studentName");
-	const phone = text(form, "phone").replace(/[\s()+-]/g, "");
-	const email = text(form, "email").toLowerCase();
-	const classApplyingFor = optional(form, "classGrade");
-	const message = text(form, "message");
-	if (text(form, "website")) return { success: true };
-	if (!applicantName || !studentName || applicantName.length > 160 || studentName.length > 160 || !/^\d{10,15}$/.test(phone) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (classApplyingFor?.length ?? 0) > 100 || !message || message.length > 5000) return { error: "Enter valid parent, student, contact, and message details." };
-	await prisma.enquiry.create({ data: { applicantName, studentName, phone, email, classApplyingFor, enquiryType: "ADMISSION", message } });
-	return { success: true };
+	return submitEnquiry(form);
 }

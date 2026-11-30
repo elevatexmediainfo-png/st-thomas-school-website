@@ -2,7 +2,6 @@ import Link from "next/link";
 import { AdminMediaField } from "@/components/admin-media-field";
 import {
 	saveAchievement,
-	saveContactInformation,
 	saveGalleryItem,
 	updateAdmissions,
 } from "@/app/admin/phase-four-actions";
@@ -10,7 +9,6 @@ import {
 type AchievementInput = { id: string; title: string; category: string; studentName: string | null; year: number | null; achievementDate: Date | null; description: string | null; imageUrl: string | null; imageKey: string | null; imageAlt: string | null; status: string };
 type GalleryItemInput = { id: string; caption: string | null; sortOrder: number; imageUrl: string | null; imageKey: string | null; altText: string | null; status: string };
 type AdmissionInput = { headline: string | null; introduction: string | null; admissionProcess: unknown; eligibility: string | null; requiredDocuments: unknown; startDate: Date | null; endDate: Date | null; availableClasses: unknown; importantInstructions: unknown; isPublished: boolean };
-type ContactInput = { schoolName: string | null; address: string | null; phone: string | null; email: string | null; mapLink: string | null; websiteUrl: string | null; instagramUrl: string | null; facebookUrl: string | null; youtubeUrl: string | null };
 
 function linesValue(value: unknown) {
 	return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string").join("\n") : "";
@@ -86,19 +84,3 @@ export function AdmissionSettingsForm({ settings }: { settings: AdmissionInput }
 	</form>;
 }
 
-export function ContactInformationForm({ settings }: { settings: ContactInput }) {
-	return <form className="admin-form" action={saveContactInformation}>
-		<div className="admin-form-grid">
-			<label>School name<input name="schoolName" maxLength={200} defaultValue={settings.schoolName ?? ""} /></label>
-			<label>Address<textarea name="address" rows={3} defaultValue={settings.address ?? ""} /></label>
-			<label>Phone<input name="phone" type="tel" defaultValue={settings.phone ?? ""} /></label>
-			<label>Email<input name="email" type="email" defaultValue={settings.email ?? ""} /></label>
-			<label>Google Maps URL<input name="mapLink" type="url" defaultValue={settings.mapLink ?? ""} /></label>
-			<label>Website URL<input name="websiteUrl" type="url" defaultValue={settings.websiteUrl ?? ""} /></label>
-			<label>Instagram URL<input name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} /></label>
-			<label>Facebook URL<input name="facebookUrl" type="url" defaultValue={settings.facebookUrl ?? ""} /></label>
-			<label>YouTube URL<input name="youtubeUrl" type="url" defaultValue={settings.youtubeUrl ?? ""} /></label>
-		</div>
-		<div className="admin-form-actions"><button className="button button-dark">Save contact information</button><Link className="button button-outline-dark" href="/admin">Cancel</Link></div>
-	</form>;
-}
