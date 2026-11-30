@@ -1,11 +1,11 @@
 "use server";
+import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { $Enums } from "@/generated/prisma/client";
 
-async function admin() { if (!(await auth())?.user) redirect("/admin/login"); }
+async function admin() { await requireAdminArea("content"); }
 const s=(v:FormDataEntryValue|null)=>typeof v==="string"?v.trim():"";
 const opt=(v:FormDataEntryValue|null)=>s(v)||null;
 const date=(v:FormDataEntryValue|null)=>{const x=s(v);if(!x)return null;const d=new Date(x);return Number.isNaN(d.getTime())?null:d;};

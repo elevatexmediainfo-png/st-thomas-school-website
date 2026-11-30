@@ -10,12 +10,15 @@ datasource db {
 enum AdminRole {
   SUPER_ADMIN
   CONTENT_ADMIN
+  ADMISSION_MANAGER
 }
 
 enum PublicationStatus {
   DRAFT
   PUBLISHED
   UNPUBLISHED
+  SCHEDULED
+  ARCHIVED
 }
 
 enum LeadershipRole {
@@ -24,19 +27,19 @@ enum LeadershipRole {
 }
 
 model LeadershipMember {
-  id String @id @default(cuid())
-  systemRole LeadershipRole? @unique
-  fullName String
+  id          String            @id @default(cuid())
+  systemRole  LeadershipRole?   @unique
+  fullName    String
   designation String
-  photoUrl String?
-  photoKey String?
-  photoAlt String?
-  message String?
-  summary String?
-  sortOrder Int @default(0)
-  status PublicationStatus @default(DRAFT)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  photoUrl    String?
+  photoKey    String?
+  photoAlt    String?
+  message     String?
+  summary     String?
+  sortOrder   Int               @default(0)
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   @@index([status, sortOrder])
 }
@@ -55,6 +58,7 @@ enum EnquiryStatus {
   NEW
   CONTACTED
   IN_PROGRESS
+  CONVERTED
   CLOSED
 }
 
@@ -96,23 +100,28 @@ model AdminUser {
 }
 
 model Notice {
-  id          String            @id @default(cuid())
-  type        NoticeType        @default(NOTICE)
-  title       String
-  slug        String            @unique
-  description String?
-  content     String?
-  category    String
-  imageUrl    String?
-  imageKey    String?
-  imageAlt    String?
-  documentUrl String?
-  status      PublicationStatus @default(DRAFT)
-  isPinned    Boolean           @default(false)
-  isArchived  Boolean           @default(false)
-  publishDate DateTime?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  id             String            @id @default(cuid())
+  type           NoticeType        @default(NOTICE)
+  title          String
+  slug           String            @unique
+  description    String?
+  content        String?
+  category       String
+  imageUrl       String?
+  imageKey       String?
+  imageAlt       String?
+  documentUrl    String?
+  status         PublicationStatus @default(DRAFT)
+  isPinned       Boolean           @default(false)
+  isArchived     Boolean           @default(false)
+  publishDate    DateTime?
+  expiresAt      DateTime?
+  documentKey    String?
+  documentName   String?
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   @@index([status, publishDate])
   @@index([type, status, publishDate])
@@ -122,22 +131,24 @@ model Notice {
 }
 
 model Event {
-  id            String            @id @default(cuid())
-  title         String
-  slug          String            @unique
-  description   String?
-  eventDate     DateTime?
-  eventTime     String?
-  venue         String?
-  imageUrl      String?
-  imageKey      String?
-  imageAlt      String?
-  category      String
-  status        EventStatus       @default(UPCOMING)
-  isFeatured    Boolean           @default(false)
-  publication   PublicationStatus @default(DRAFT)
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  id          String            @id @default(cuid())
+  title       String
+  slug        String            @unique
+  description String?
+  eventDate   DateTime?
+  endDate     DateTime?
+  eventTime   String?
+  endTime     String?
+  venue       String?
+  imageUrl    String?
+  imageKey    String?
+  imageAlt    String?
+  category    String
+  status      EventStatus       @default(UPCOMING)
+  isFeatured  Boolean           @default(false)
+  publication PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   galleryAlbums GalleryAlbum[]
 
@@ -148,19 +159,19 @@ model Event {
 }
 
 model Achievement {
-  id                String            @id @default(cuid())
-  title             String
-  category          String
-  studentName       String?
-  year              Int?
-  achievementDate   DateTime?
-  description       String?
-  imageUrl          String?
-  imageKey          String?
-  imageAlt          String?
-  status            PublicationStatus @default(DRAFT)
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id              String            @id @default(cuid())
+  title           String
+  category        String
+  studentName     String?
+  year            Int?
+  achievementDate DateTime?
+  description     String?
+  imageUrl        String?
+  imageKey        String?
+  imageAlt        String?
+  status          PublicationStatus @default(DRAFT)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@index([status, achievementDate])
   @@index([category, status])
@@ -168,21 +179,21 @@ model Achievement {
 }
 
 model GalleryAlbum {
-  id          String        @id @default(cuid())
-  title       String
-  slug        String        @unique
-  category    String
-  description String?
-  albumDate   DateTime?
-  coverImage  String?
+  id            String            @id @default(cuid())
+  title         String
+  slug          String            @unique
+  category      String
+  description   String?
+  albumDate     DateTime?
+  coverImage    String?
   coverImageKey String?
   coverImageAlt String?
-  status      PublicationStatus @default(DRAFT)
-  eventId     String?
-  event       Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  photos      GalleryPhoto[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  status        PublicationStatus @default(DRAFT)
+  eventId       String?
+  event         Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  photos        GalleryPhoto[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@index([category, status])
   @@index([eventId])
@@ -190,35 +201,39 @@ model GalleryAlbum {
 }
 
 model GalleryPhoto {
-  id        String       @id @default(cuid())
+  id        String            @id @default(cuid())
   albumId   String
-  album     GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  album     GalleryAlbum      @relation(fields: [albumId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   imageUrl  String?
   imageKey  String?
   altText   String?
   caption   String?
-  sortOrder Int          @default(0)
+  sortOrder Int               @default(0)
   status    PublicationStatus @default(DRAFT)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
 
   @@index([albumId, status, sortOrder])
 }
 
 model Enquiry {
-  id                String        @id @default(cuid())
-  applicantName     String
-  studentName       String?
-  phone             String
-  email             String?
-  classApplyingFor  String?
-  enquiryType       String?
-  message           String
-  status            EnquiryStatus  @default(NEW)
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  id               String        @id @default(cuid())
+  applicantName    String
+  studentName      String?
+  phone            String
+  email            String?
+  classApplyingFor String?
+  enquiryType      String?
+  message          String
+  status           EnquiryStatus @default(NEW)
+  sourceHash       String?
+  notes            EnquiryNote[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   @@index([status, createdAt])
+  @@index([sourceHash, createdAt])
+  @@index([classApplyingFor])
   @@index([email])
   @@index([phone])
 }
@@ -229,6 +244,7 @@ model Download {
   description String?
   category    String
   fileUrl     String
+  fileKey     String?
   fileName    String?
   fileType    String?
   fileSize    String?
@@ -242,68 +258,91 @@ model Download {
 }
 
 model SchoolSetting {
-  id           String   @id @default("school")
-  schoolName   String?
-  schoolHistory String?
-  vision       String?
-  mission      String?
-  motto        String?
-  mottoSupportText String?
-  aboutSchool  String?
-  principalMessage String?
-  chairmanDirectorMessage String?
-  principalName        String?
-  principalDesignation String?
-  principalPhotoUrl    String?
-  principalPhotoKey    String?
-  principalPhotoAlt    String?
-  heroImageUrl         String?
-  heroImageKey         String?
-  heroImageAlt         String?
-  introImageUrl        String?
-  introImageKey        String?
-  introImageAlt        String?
-  galleryImageOneUrl   String?
-  galleryImageOneKey   String?
-  galleryImageOneAlt   String?
-  galleryImageTwoUrl   String?
-  galleryImageTwoKey   String?
-  galleryImageTwoAlt   String?
-  galleryImageThreeUrl String?
-  galleryImageThreeKey String?
-  galleryImageThreeAlt String?
-  galleryImageFourUrl  String?
-  galleryImageFourKey  String?
-  galleryImageFourAlt  String?
-  galleryImageFiveUrl  String?
-  galleryImageFiveKey  String?
-  galleryImageFiveAlt  String?
-  principalDeskTitle   String?
-  principalSummary String?
-  principalSortOrder Int @default(30)
-  principalStatus PublicationStatus @default(PUBLISHED)
-  principalProfileCreatedAt DateTime @default(now())
-  principalProfileUpdatedAt DateTime @default(now())
-  sportsMessage           String?
-  sportsMessageAuthorName String?
-  sportsMessageAuthorRole String?
-  footerText   String?
-  address      String?
-  phone        String?
-  email        String?
-  websiteUrl   String?
-  instagramUrl String?
-  facebookUrl  String?
-  youtubeUrl   String?
-  whatsappNumber String?
-  mapLink      String?
-  mapLatitude  Decimal? @db.Decimal(10, 7)
-  mapLongitude Decimal? @db.Decimal(10, 7)
-  workingHours Json?
-  socialLinks  Json?
-  extraSettings Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                        String            @id @default("school")
+  schoolName                String?
+  schoolHistory             String?
+  vision                    String?
+  mission                   String?
+  motto                     String?
+  mottoSupportText          String?
+  aboutSchool               String?
+  principalMessage          String?
+  chairmanDirectorMessage   String?
+  principalName             String?
+  principalDesignation      String?
+  principalPhotoUrl         String?
+  principalPhotoKey         String?
+  principalPhotoAlt         String?
+  heroImageUrl              String?
+  heroImageKey              String?
+  heroImageAlt              String?
+  introImageUrl             String?
+  introImageKey             String?
+  introImageAlt             String?
+  galleryImageOneUrl        String?
+  galleryImageOneKey        String?
+  galleryImageOneAlt        String?
+  galleryImageTwoUrl        String?
+  galleryImageTwoKey        String?
+  galleryImageTwoAlt        String?
+  galleryImageThreeUrl      String?
+  galleryImageThreeKey      String?
+  galleryImageThreeAlt      String?
+  galleryImageFourUrl       String?
+  galleryImageFourKey       String?
+  galleryImageFourAlt       String?
+  galleryImageFiveUrl       String?
+  galleryImageFiveKey       String?
+  galleryImageFiveAlt       String?
+  principalDeskTitle        String?
+  principalSummary          String?
+  principalSortOrder        Int               @default(30)
+  principalStatus           PublicationStatus @default(PUBLISHED)
+  principalProfileCreatedAt DateTime          @default(now())
+  principalProfileUpdatedAt DateTime          @default(now())
+  sportsMessage             String?
+  sportsMessageAuthorName   String?
+  sportsMessageAuthorRole   String?
+  footerText                String?
+  address                   String?
+  phone                     String?
+  email                     String?
+  websiteUrl                String?
+  instagramUrl              String?
+  facebookUrl               String?
+  youtubeUrl                String?
+  whatsappNumber            String?
+  mapLink                   String?
+  mapLatitude               Decimal?          @db.Decimal(10, 7)
+  mapLongitude              Decimal?          @db.Decimal(10, 7)
+  workingHours              Json?
+  socialLinks               Json?
+  extraSettings             Json?
+  tagline                   String?
+  affiliationText           String?
+  establishmentYear         String?
+  coreValues                Json?
+  infrastructure            String?
+  logoUrl                   String?
+  logoKey                   String?
+  faviconUrl                String?
+  faviconKey                String?
+  copyrightText             String?
+  officeTimings             String?
+  mapEmbedUrl               String?
+  contactDescription        String?
+  announcementEnabled       Boolean           @default(false)
+  announcementText          String?
+  announcementLink          String?
+  seoTitle                  String?
+  seoDescription            String?
+  seoKeywords               String?
+  ogImageUrl                String?
+  ogImageKey                String?
+  canonicalBaseUrl          String?
+  allowIndexing             Boolean           @default(true)
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
 }
 
 model SchoolCalendarItem {
@@ -326,24 +365,28 @@ model SchoolCalendarItem {
 }
 
 model AdmissionSetting {
-  id                    String   @id @default("admissions")
-  headline              String?
-  introduction          String?
-  startDate             DateTime?
-  endDate               DateTime?
-  availableClasses      Json?
-  eligibility           String?
-  requiredDocuments     Json?
-  admissionProcess      Json?
-  importantInstructions Json?
-  feeInformation        String?
-  contactInformation    String?
-  formTitle             String?
-  formDescription       String?
-  formUrl               String?
-  isPublished           Boolean  @default(false)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id                      String    @id @default("admissions")
+  headline                String?
+  introduction            String?
+  startDate               DateTime?
+  endDate                 DateTime?
+  availableClasses        Json?
+  eligibility             String?
+  requiredDocuments       Json?
+  admissionProcess        Json?
+  importantInstructions   Json?
+  feeInformation          String?
+  contactInformation      String?
+  formTitle               String?
+  formDescription         String?
+  formUrl                 String?
+  ageCriteria             String?
+  importantDates          Json?
+  guidelines              String?
+  applicationInstructions String?
+  isPublished             Boolean   @default(false)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 }
 
 model Subject {
@@ -383,16 +426,18 @@ model AcademicCalendarEntry {
 }
 
 model CoCurricularActivity {
-  id           String            @id @default(cuid())
-  name         String
-  category     String
-  description  String?
-  imageUrl     String?
-  ageGroup     String?
-  sortOrder    Int               @default(0)
-  status       PublicationStatus @default(DRAFT)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  id          String            @id @default(cuid())
+  name        String
+  category    String
+  description String?
+  imageUrl    String?
+  imageKey    String?
+  imageAlt    String?
+  ageGroup    String?
+  sortOrder   Int               @default(0)
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   @@index([category, status])
   @@index([status, sortOrder])
@@ -403,6 +448,10 @@ model Sport {
   name         String
   category     String
   description  String?
+  achievements String?
+  images       Json?
+  imageKey     String?
+  imageAlt     String?
   imageUrl     String?
   ageGroup     String?
   sortOrder    Int               @default(0)
@@ -415,21 +464,22 @@ model Sport {
 }
 
 model FacultyMember {
-  id           String            @id @default(cuid())
-  fullName     String
-  designation  String
-  department   String?
-  subject      String?
-  category     FacultyCategory
+  id            String            @id @default(cuid())
+  fullName      String
+  designation   String
+  department    String?
+  subject       String?
+  category      FacultyCategory
   qualification String?
-  photoUrl     String?
-  photoKey     String?
-  photoAlt     String?
-  biography    String?
-  sortOrder    Int               @default(0)
-  status       PublicationStatus @default(DRAFT)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  experience    String?
+  photoUrl      String?
+  photoKey      String?
+  photoAlt      String?
+  biography     String?
+  sortOrder     Int               @default(0)
+  status        PublicationStatus @default(DRAFT)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@index([category, status])
   @@index([status, sortOrder])
@@ -443,11 +493,174 @@ model Facility {
   imageUrl    String?
   imageKey    String?
   imageAlt    String?
+  icon        String?
+  images      Json?
   sortOrder   Int               @default(0)
   status      PublicationStatus @default(DRAFT)
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   @@index([category, status])
+  @@index([status, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// CMS foundation (Phase 2) - all additive.
+// ---------------------------------------------------------------------------
+
+enum MediaKind {
+  IMAGE
+  DOCUMENT
+}
+
+model MediaAsset {
+  id           String    @id @default(cuid())
+  kind         MediaKind
+  url          String
+  key          String    @unique
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  altText      String?
+  title        String?
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([kind, createdAt])
+}
+
+model HomeSection {
+  id          String   @id @default(cuid())
+  type        String
+  eyebrow     String?
+  title       String?
+  description String?
+  content     Json?
+  draft       Json?
+  imageUrl    String?
+  imageKey    String?
+  imageAlt    String?
+  ctaLabel    String?
+  ctaHref     String?
+  enabled     Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([enabled, sortOrder])
+}
+
+model Page {
+  id             String            @id @default(cuid())
+  slug           String            @unique
+  title          String
+  description    String?
+  body           String?
+  blocks         Json?
+  draft          Json?
+  heroImageUrl   String?
+  heroImageKey   String?
+  heroImageAlt   String?
+  status         PublicationStatus @default(DRAFT)
+  publishAt      DateTime?
+  seoTitle       String?
+  seoDescription String?
+  ogImageUrl     String?
+  canonicalUrl   String?
+  noIndex        Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([status, publishAt])
+}
+
+enum NavLocation {
+  HEADER
+  TOPBAR
+  FOOTER_EXPLORE
+  FOOTER_HELPFUL
+  FOOTER_CONTACT
+}
+
+model NavigationItem {
+  id            String      @id @default(cuid())
+  location      NavLocation
+  label         String
+  href          String
+  openInNewTab  Boolean     @default(false)
+  isHighlighted Boolean     @default(false)
+  enabled       Boolean     @default(true)
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([location, enabled, sortOrder])
+}
+
+model SeoEntry {
+  id            String   @id @default(cuid())
+  path          String   @unique
+  title         String?
+  description   String?
+  ogTitle       String?
+  ogDescription String?
+  ogImageUrl    String?
+  canonicalUrl  String?
+  noIndex       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entity     String
+  entityId   String?
+  summary    String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+model EnquiryNote {
+  id         String   @id @default(cuid())
+  enquiryId  String
+  enquiry    Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  authorName String?
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([enquiryId, createdAt])
+}
+
+model AcademicSection {
+  id        String            @id @default(cuid())
+  key       String            @unique
+  title     String
+  summary   String?
+  body      String?
+  sortOrder Int               @default(0)
+  status    PublicationStatus @default(DRAFT)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([status, sortOrder])
+}
+
+model AdmissionFaq {
+  id        String            @id @default(cuid())
+  question  String
+  answer    String
+  sortOrder Int               @default(0)
+  status    PublicationStatus @default(DRAFT)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
   @@index([status, sortOrder])
 }

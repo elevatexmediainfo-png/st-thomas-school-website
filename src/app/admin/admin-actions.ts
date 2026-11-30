@@ -1,4 +1,5 @@
 "use server";
+import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,6 +10,7 @@ import { isSafeMediaReference } from "@/lib/media-validation";
 import { removeReplacedMedia } from "@/lib/media-cleanup";
 
 async function requireAdmin() {
+  await requireAdminArea("content");
   const session = await auth();
   if (!session?.user) redirect("/admin/login");
   return session;

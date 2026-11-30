@@ -1,15 +1,15 @@
 "use server";
+import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { $Enums } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isSafeMediaReference } from "@/lib/media-validation";
 import { removeReplacedMedia, removeUnreferencedGalleryMedia } from "@/lib/media-cleanup";
 
 async function requireAdmin() {
-	if (!(await auth())?.user) redirect("/admin/login");
+	await requireAdminArea("content");
 }
 
 const text = (form: FormData, key: string) => {

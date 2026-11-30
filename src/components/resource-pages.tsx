@@ -1,3 +1,5 @@
+import { formatSchoolDate } from "@/lib/school-time";
+import { liveDownloadWhere } from "@/lib/visibility";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { SiteFooter } from "@/components/home-sections";
@@ -18,8 +20,8 @@ function DownloadCard({ item }: { item: DownloadRecord }) {
 }
 
 export async function DownloadsPage() {
-  const records = await prisma.download.findMany({ where: { status: "PUBLISHED" }, orderBy: { publishDate: "desc" } });
-  const items: DownloadRecord[] = records.map((item) => ({ id: item.id, title: item.title, category: item.category, description: item.description ?? "", file: item.fileUrl, fileType: item.fileType ?? "File", fileSize: item.fileSize ?? "Size not provided", publishDate: item.publishDate?.toLocaleDateString() ?? "Date not provided", published: true }));
+  const records = await prisma.download.findMany({ where: liveDownloadWhere(), orderBy: [{ publishDate: "desc" }, { createdAt: "desc" }] });
+  const items: DownloadRecord[] = records.map((item) => ({ id: item.id, title: item.title, category: item.category, description: item.description ?? "", file: item.fileUrl, fileType: item.fileType ?? "File", fileSize: item.fileSize ?? "Size not provided", publishDate: formatSchoolDate(item.publishDate) || "Date not provided", published: true }));
   return <ResourceLayout eyebrow="Downloads" title="Useful documents, clearly organised." description="A searchable document library prepared for official school forms, circulars, calendars and resources." current="Downloads"><section className="resource-section container"><div className="resource-intro"><div><p className="eyebrow">01 / Document library</p><h2>Find what you<br /><em>need.</em></h2></div><p>Published school documents will appear here.</p></div><ResourceFilter /><div className="download-grid" id="resource-results">{items.map((item) => <DownloadCard item={item} key={item.id} />)}</div></section></ResourceLayout>;
 }
 

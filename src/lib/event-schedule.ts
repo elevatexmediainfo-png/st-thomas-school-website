@@ -2,7 +2,7 @@ export const SCHOOL_TIME_ZONE = "Asia/Kolkata";
 
 export type EventPhase = "today" | "upcoming" | "past";
 
-type Schedulable = { eventDate: Date | null; status: "UPCOMING" | "PAST" };
+type Schedulable = { eventDate: Date | null; endDate?: Date | null; status: "UPCOMING" | "PAST" };
 
 // Calendar day in the school's time zone, as YYYY-MM-DD (sortable and comparable as a string).
 export function schoolDayKey(date: Date): string {
@@ -11,10 +11,14 @@ export function schoolDayKey(date: Date): string {
 
 export function eventPhase(event: Schedulable, now: Date = new Date()): EventPhase {
   if (!event.eventDate) return event.status === "PAST" ? "past" : "upcoming";
-  const day = schoolDayKey(event.eventDate);
+  // "today" means happening now: the start day has arrived and the end day (or the start day
+  // for single-day events) has not yet passed, compared as Asia/Kolkata calendar days.
+  const start = schoolDayKey(event.eventDate);
+  const end = event.endDate && event.endDate > event.eventDate ? schoolDayKey(event.endDate) : start;
   const today = schoolDayKey(now);
-  if (day === today) return "today";
-  return day > today ? "upcoming" : "past";
+  if (start > today) return "upcoming";
+  if (end < today) return "past";
+  return "today";
 }
 
 export type EventGroups<T> = { today: T[]; upcoming: T[]; past: T[] };
