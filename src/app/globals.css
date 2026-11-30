@@ -1636,3 +1636,9 @@ button.admin-media-tile { cursor: pointer; font: inherit; padding: 0; text-align
 .rich-video { aspect-ratio: 16 / 9; margin: 1.6em 0; max-width: 760px; }
 .rich-video iframe { border: 0; height: 100%; width: 100%; }
 .admin-span-2 { grid-column: 1 / -1; }
+.rich-text-compact { font-size: inherit; line-height: 1.6; }
+.rich-text-compact > * + * { margin-top: .6em; }
+.academic-card-subheading { font-size: 12px; letter-spacing: .08em; margin: 16px 0 6px; text-transform: uppercase; }
+.card-photo-strip { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+.card-photo-strip a { aspect-ratio: 1; background: var(--sand) center / cover no-repeat; }
+.academic-class-list { font-size: 18px; line-height: 1.8; margin-bottom: 24px; }
