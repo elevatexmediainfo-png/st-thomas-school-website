@@ -26,7 +26,7 @@ Status enum: `PublicationStatus` = `DRAFT | PUBLISHED | UNPUBLISHED` (no SCHEDUL
 
 Missing for the brief: pages/blocks, homepage sections, navigation menu, media library table, SEO fields, audit log, enquiry notes, event end date/start-end time, notice expiry, facility/sport galleries, admissions FAQs/dates, academic sections, role for admissions staff.
 
-**Production state is uncertain:** commit `e7d7011` added migration `20261112090000_add_leadership_management`, and untracked docs/scripts describe a production backup → leadership migration procedure marked "implemented, not executed". Production may be one migration behind `main`.
+**Production state (resolved 2026-11-30):** a dev branch copied from production already had all 15 migrations applied, so Leadership is live. Original note: commit `e7d7011` added migration `20261112090000_add_leadership_management`, and untracked docs/scripts describe a production backup → leadership migration procedure marked "implemented, not executed". Production may be one migration behind `main`.
 
 ## 3. Admin panel — module status
 
