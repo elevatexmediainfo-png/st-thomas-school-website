@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { parseSchoolDate } from "@/lib/school-time";
+export { csvCell } from "@/lib/csv";
 
 export const enquiryStatuses = [["NEW", "New"], ["CONTACTED", "Contacted"], ["IN_PROGRESS", "In progress"], ["CONVERTED", "Converted (admitted)"], ["CLOSED", "Closed"]] as const;
 export const enquiryStatusLabels: Record<string, string> = Object.fromEntries(enquiryStatuses);
@@ -16,11 +17,4 @@ export function enquiryWhere(filters: EnquiryFilters): Prisma.EnquiryWhereInput 
     ...(filters.className ? { classApplyingFor: filters.className === "__none" ? null : filters.className } : {}),
     ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
   };
-}
-
-// Neutralise spreadsheet formulas (CSV injection) and quote every cell.
-export function csvCell(value: unknown) {
-  let text = value instanceof Date ? value.toISOString() : String(value ?? "");
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return `"${text.replaceAll('"', '""')}"`;
 }

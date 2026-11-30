@@ -1643,3 +1643,8 @@ button.admin-media-tile { cursor: pointer; font: inherit; padding: 0; text-align
 .card-photo-strip a { aspect-ratio: 1; background: var(--sand) center / cover no-repeat; }
 .academic-class-list { font-size: 18px; line-height: 1.8; margin-bottom: 24px; }
 .enquiry-privacy { font-size: 12px; opacity: .75; margin: 0; }
+.event-calendar-grid a.is-calendar-item { background: var(--coral); }
+.event-calendar-agenda { border-top: 1px solid #eee9df; display: grid; gap: 8px; list-style: none; margin: 0; padding: 16px 18px; }
+.event-calendar-agenda li { display: flex; gap: 14px; }
+.event-calendar-agenda span { color: #68736c; min-width: 110px; }
+.quick-facts-list strong, .contact-page-details strong, .contact-details p, .footer-contact, .admin-table td, .admin-detail-list dd { overflow-wrap: anywhere; }
