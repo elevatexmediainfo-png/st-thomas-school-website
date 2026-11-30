@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { formatSchoolDate, formatSchoolDateTime } from "@/lib/school-time";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +8,7 @@ import { deleteGalleryAlbum } from "@/app/admin/phase-two-actions";
 import { PhaseFourFeedback } from "@/components/phase-four-forms";
 
 export default async function AdminGalleryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; result?: string; error?: string }> }) {
+  await requireAdmin("content");
 	const filters = await searchParams;
 	const records = await prisma.galleryAlbum.findMany({ include: { photos: true }, orderBy: [{ albumDate: "desc" }, { createdAt: "desc" }] });
 	const query = filters.q?.trim().toLocaleLowerCase() ?? "";

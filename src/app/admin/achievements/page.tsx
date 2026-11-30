@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { formatSchoolDate, formatSchoolDateTime } from "@/lib/school-time";
 import Link from "next/link";
 import { AdminDeleteButton } from "@/components/admin-delete-button";
@@ -7,6 +8,7 @@ import { deleteAchievement } from "@/app/admin/phase-four-actions";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdminAchievementsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; status?: string; edit?: string; result?: string; error?: string }> }) {
+  await requireAdmin("content");
 	const filters = await searchParams;
 	const allItems = await prisma.achievement.findMany({ orderBy: [{ achievementDate: "desc" }, { createdAt: "desc" }] });
 	const query = filters.q?.trim().toLocaleLowerCase() ?? "";

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/admin-shell";
@@ -6,6 +7,7 @@ import { AdminGalleryManager } from "@/components/admin-gallery-manager";
 import { PhaseFourFeedback } from "@/components/phase-four-forms";
 
 export default async function GalleryDetailAdmin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; error?: string }> }) {
+  await requireAdmin("content");
 	const [{ id }, feedback] = await Promise.all([params, searchParams]);
 	const album = await prisma.galleryAlbum.findUnique({ where: { id }, include: { photos: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } } });
 	if (!album) notFound();

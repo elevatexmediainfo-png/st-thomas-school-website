@@ -13,7 +13,7 @@ const groups: { label: string; links: NavLink[] }[] = [
 	{ label: "School", links: [["Principal", "/admin/principal", "content"], ["Leadership & Management", "/admin/leadership", "content"], ["Faculty & Staff", "/admin/faculty", "content"], ["Academics", "/admin/academics", "content"], ["Subjects", "/admin/subjects", "content"], ["Academic Calendar", "/admin/academic-calendar", "content"], ["Facilities", "/admin/facilities", "content"], ["Sports", "/admin/sports", "content"], ["Co-curricular Activities", "/admin/co-curricular", "content"]] },
 	{ label: "Updates", links: [["News", "/admin/news", "content"], ["Notices", "/admin/notices", "content"], ["Events", "/admin/events", "content"], ["School Calendar", "/admin/calendar", "content"], ["Gallery", "/admin/gallery", "content"], ["Achievements", "/admin/achievements", "content"], ["Downloads", "/admin/downloads", "content"]] },
 	{ label: "Admissions", links: [["Admissions Page", "/admin/admissions", "admissions"], ["Admission Enquiries", "/admin/admissions/enquiries", "enquiries"]] },
-	{ label: "Settings", links: [["Contact Details", "/admin/contact", "content"], ["Site Settings", "/admin/settings", "settings"], ["Users & Roles", "/admin/users", "users"], ["Activity Log", "/admin/activity", "users"]] },
+	{ label: "Settings", links: [["Contact Details", "/admin/contact", "content"], ["Site Settings", "/admin/settings", "settings"], ["Users & Roles", "/admin/users", "users"], ["Activity Log", "/admin/activity", "users"], ["My Account", "/admin/account", null]] },
 ];
 
 export function AdminNavigation({ areas }: { areas: Area[] }) {

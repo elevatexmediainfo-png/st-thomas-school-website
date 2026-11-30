@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import { formatSchoolDate, formatSchoolDateTime } from "@/lib/school-time";
 import Link from "next/link";
 import { AdminDeleteButton } from "@/components/admin-delete-button";
@@ -7,6 +8,7 @@ import { deleteNotice } from "@/app/admin/admin-actions";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdminNewsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; status?: string; error?: string; result?: string }> }) {
+  await requireAdmin("content");
 	const filters = await searchParams;
 	const allNews = await prisma.notice.findMany({ where: { type: "NEWS" }, orderBy: [{ publishDate: "desc" }, { createdAt: "desc" }] });
 	const query = filters.q?.trim().toLocaleLowerCase() ?? "";

@@ -10,6 +10,7 @@ import { SCHOOL_TIME_ZONE, groupEventsBySchedule, listUpcomingEvents } from "@/l
 import { liveNoticeWhere } from "@/lib/visibility";
 import { formatSchoolDate } from "@/lib/school-time";
 import { RichText } from "@/lib/rich-text";
+import { cdnImage } from "@/lib/image";
 
 // ---------------------------------------------------------------------------
 // Homepage section model (HomeSection rows). Draft edits live in `draft` until published.
@@ -70,7 +71,7 @@ function SectionIntro({ eyebrow, title, description }: { eyebrow?: string | null
   return <div className="section-heading"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}{title && <h2><Emphasis text={title} /></h2>}</div>{description && <p>{description}</p>}</div>;
 }
 
-const bg = (url: string) => ({ backgroundImage: `url("${url.replaceAll('"', "%22")}")` });
+const bg = (url: string, width = 1200) => ({ backgroundImage: `url("${cdnImage(url, width).replaceAll('"', "%22")}")` });
 
 function Cta({ label, href, className = "button button-dark" }: { label?: string | null; href?: string | null; className?: string }) {
   if (!label || !href) return null;
@@ -130,7 +131,7 @@ function renderSection(section: HomeSectionView, data: HomeData, index: number):
   switch (section.type) {
     case "hero": {
       const image = section.imageUrl || s?.heroImageUrl;
-      return <section className="hero-section"><div className="hero-image" aria-hidden="true" style={image ? { backgroundImage: `linear-gradient(90deg, rgba(24,61,54,.82) 0%, rgba(24,61,54,.55) 50%, rgba(24,61,54,.25) 100%), url("${image.replaceAll('"', "%22")}")` } : undefined} /><div className="container hero-content">{section.eyebrow && <p className="eyebrow light">{section.eyebrow}</p>}<h1>{section.title ? <Emphasis text={section.title} /> : site.schoolName}</h1>{section.description && <p className="hero-intro">{section.description}</p>}<div className="hero-actions"><Cta label={section.ctaLabel} href={section.ctaHref} className="button button-light" /><Cta label={section.content.secondaryCtaLabel} href={section.content.secondaryCtaHref} className="button button-quiet" /></div></div>{section.content.note && <div className="hero-note"><span>{number(0)}</span><span className="hero-note-line" /><span>{section.content.note}</span></div>}</section>;
+      return <section className="hero-section"><div className="hero-image" aria-hidden="true" style={image ? { backgroundImage: `linear-gradient(90deg, rgba(24,61,54,.82) 0%, rgba(24,61,54,.55) 50%, rgba(24,61,54,.25) 100%), url("${cdnImage(image, 2000).replaceAll('"', "%22")}")` } : undefined} /><div className="container hero-content">{section.eyebrow && <p className="eyebrow light">{section.eyebrow}</p>}<h1>{section.title ? <Emphasis text={section.title} /> : site.schoolName}</h1>{section.description && <p className="hero-intro">{section.description}</p>}<div className="hero-actions"><Cta label={section.ctaLabel} href={section.ctaHref} className="button button-light" /><Cta label={section.content.secondaryCtaLabel} href={section.content.secondaryCtaHref} className="button button-quiet" /></div></div>{section.content.note && <div className="hero-note"><span>{number(0)}</span><span className="hero-note-line" /><span>{section.content.note}</span></div>}</section>;
     }
     case "quick_links":
       return items.length ? <section className="quick-links" aria-label={section.title || "Quick links"}><div className="container quick-links-grid">{items.map((item, i) => <Link className="quick-link" href={item.href || "/"} key={`${item.title}-${i}`}><span className="quick-number">{number(i)}</span><span><strong>{item.title}</strong>{item.description && <small>{item.description}</small>}</span><span className="quick-arrow" aria-hidden="true">↗</span></Link>)}</div></section> : null;
