@@ -30,7 +30,7 @@ export function HomeSectionForm({ value, types, hasDraft }: { value: HomeSection
       <label>Heading<input name="title" maxLength={200} defaultValue={value.title ?? ""} /><small>Wrap words in *stars* to show them in the accent style.</small></label>
     </div>
     <label>Description<textarea name="description" rows={3} maxLength={2000} defaultValue={value.description ?? ""} /></label>
-    {type === "about" && <label className="admin-checkboxes"><input type="checkbox" name="useSchoolAbout" defaultChecked={c.useSchoolAbout !== false} /> Use the "About school" text from Website Content (untick to use the description above)</label>}
+    {type === "about" && <label className="admin-checkboxes"><input type="checkbox" name="useSchoolAbout" defaultChecked={c.useSchoolAbout !== false} /> Use the &ldquo;About school&rdquo; text from Website Content (untick to use the description above)</label>}
     {type === "hero" && <label>Banner note (small line at the bottom)<input name="note" maxLength={120} defaultValue={c.note ?? ""} /></label>}
     {type === "custom" && <RichTextEditor name="body" label="Section text" defaultValue={c.body} rows={8} />}
     {withItems.has(type) && <ItemsEditor name="items" defaultValue={c.items} itemLabel={type === "quick_links" ? "Link card" : "Card"} />}

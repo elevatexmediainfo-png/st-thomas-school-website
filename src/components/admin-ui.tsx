@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { RichText } from "@/lib/rich-text";
 
@@ -59,11 +59,11 @@ export function RichTextEditor({ name, label, defaultValue, rows = 10, help, req
 
 // Drag-and-drop ordering with keyboard-accessible Move up / Move down buttons.
 // Submits the new order as a comma-separated list of ids in a hidden "order" field.
+// Give it a `key` derived from the saved order so it resets after saving.
 export function SortableList({ items, children }: { items: { id: string; label: string; meta?: string; muted?: boolean }[]; children?: ReactNode }) {
   const [order, setOrder] = useState(items);
   const [dragging, setDragging] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
-  useEffect(() => { setOrder(items); setDirty(false); }, [items]);
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length || from === to) return;
     const next = [...order];

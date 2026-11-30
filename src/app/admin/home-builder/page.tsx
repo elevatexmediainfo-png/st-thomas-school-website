@@ -26,7 +26,7 @@ export default async function HomeBuilderPage({ searchParams }: { searchParams: 
         <h2>Section order</h2>
         <p className="admin-form-note">Drag sections (or use the arrows) and press <strong>Save order</strong>. Hidden sections are greyed out.</p>
         <form action={reorderHomeSections}>
-          <SortableList items={rows.map((row) => ({ id: row.id, label: row.title?.replaceAll("*", "") || label(row.type), meta: `${label(row.type)}${row.enabled ? "" : " · hidden"}${row.draft ? " · unpublished changes" : ""}`, muted: !row.enabled }))}>
+          <SortableList key={rows.map((row) => `${row.id}:${row.enabled}`).join(",")} items={rows.map((row) => ({ id: row.id, label: row.title?.replaceAll("*", "") || label(row.type), meta: `${label(row.type)}${row.enabled ? "" : " · hidden"}${row.draft ? " · unpublished changes" : ""}`, muted: !row.enabled }))}>
             <SubmitButton>Save order</SubmitButton>
           </SortableList>
         </form>
