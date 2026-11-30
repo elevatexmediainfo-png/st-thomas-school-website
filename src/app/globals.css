@@ -1635,3 +1635,4 @@ button.admin-media-tile { cursor: pointer; font: inherit; padding: 0; text-align
 .rich-video iframe { border: 0; height: 100%; width: 100%; }
 .rich-video { aspect-ratio: 16 / 9; margin: 1.6em 0; max-width: 760px; }
 .rich-video iframe { border: 0; height: 100%; width: 100%; }
+.admin-span-2 { grid-column: 1 / -1; }
