@@ -12,7 +12,7 @@ export function AdmissionEnquiryForm({ classes = [] }: { classes?: string[] }) {
 
 	if (state.success && state.submittedAt !== dismissedAt) return <div className="contact-success" role="status"><span>✓</span><h3>Enquiry received</h3><p>Thank you. The school office will contact you.</p><button type="button" onClick={() => setDismissedAt(state.submittedAt)}>Send another enquiry</button></div>;
 
-	return <form className="enquiry-form" action={formAction} method="post">
+	return <form className="enquiry-form" action={formAction}>
 		<label className="enquiry-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
 		<input type="hidden" name="startedAt" value={startedAt} />
 		<label>Parent / Guardian Name<input name="guardianName" autoComplete="name" required maxLength={160} /></label>

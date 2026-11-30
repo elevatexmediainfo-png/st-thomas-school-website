@@ -10,7 +10,7 @@ export function SubmitButton({ children, className = "button button-dark", name,
   return <button className={className} type="submit" name={name} value={value} disabled={pending} aria-busy={pending} onClick={(event) => { if (confirm && !window.confirm(confirm)) event.preventDefault(); }}>{pending ? "Saving…" : children}</button>;
 }
 
-export function StatusSelect({ value, name = "status", label = "Publishing status", publishAt, publishName = "publishAt", allowScheduled = true }: { value?: string | null; name?: string; label?: string; publishAt?: string; publishName?: string; allowScheduled?: boolean }) {
+export function StatusSelect({ value, name = "status", label = "Publishing status", publishAt, publishName = "publishAt", allowScheduled = true, showPublishAt = true }: { value?: string | null; name?: string; label?: string; publishAt?: string; publishName?: string; allowScheduled?: boolean; showPublishAt?: boolean }) {
   const [status, setStatus] = useState(value || "DRAFT");
   return <>
     <label>{label}<select name={name} value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -20,7 +20,7 @@ export function StatusSelect({ value, name = "status", label = "Publishing statu
       <option value="UNPUBLISHED">Unpublished (hidden)</option>
       <option value="ARCHIVED">Archived</option>
     </select></label>
-    {allowScheduled && status === "SCHEDULED" && <label>Publish on (IST)<input type="datetime-local" name={publishName} defaultValue={publishAt} required /></label>}
+    {allowScheduled && showPublishAt && status === "SCHEDULED" && <label>Publish on (IST)<input type="datetime-local" name={publishName} defaultValue={publishAt} required /></label>}
   </>;
 }
 
