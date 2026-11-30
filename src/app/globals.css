@@ -1642,3 +1642,4 @@ button.admin-media-tile { cursor: pointer; font: inherit; padding: 0; text-align
 .card-photo-strip { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
 .card-photo-strip a { aspect-ratio: 1; background: var(--sand) center / cover no-repeat; }
 .academic-class-list { font-size: 18px; line-height: 1.8; margin-bottom: 24px; }
+.enquiry-privacy { font-size: 12px; opacity: .75; margin: 0; }

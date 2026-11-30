@@ -1,4 +1,5 @@
 "use server";
+import { submitEnquiry } from "@/app/enquiry-actions";
 import { requireAdmin as requireAdminArea } from "@/lib/admin-auth";
 
 import { revalidatePath } from "next/cache";
@@ -175,15 +176,7 @@ export async function saveContactInformation(form: FormData) {
 	redirect("/admin/contact?result=saved");
 }
 
+// Kept for compatibility; all public enquiries go through the validated, rate-limited handler.
 export async function submitAdmissionEnquiry(form: FormData) {
-	const applicantName = text(form, "guardianName");
-	const studentName = text(form, "studentName");
-	const phone = text(form, "phone").replace(/[\s()+-]/g, "");
-	const email = text(form, "email").toLowerCase();
-	const classApplyingFor = optional(form, "classGrade");
-	const message = text(form, "message");
-	if (text(form, "website")) return { success: true };
-	if (!applicantName || !studentName || applicantName.length > 160 || studentName.length > 160 || !/^\d{10,15}$/.test(phone) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (classApplyingFor?.length ?? 0) > 100 || !message || message.length > 5000) return { error: "Enter valid parent, student, contact, and message details." };
-	await prisma.enquiry.create({ data: { applicantName, studentName, phone, email, classApplyingFor, enquiryType: "ADMISSION", message } });
-	return { success: true };
+	return submitEnquiry(form);
 }
