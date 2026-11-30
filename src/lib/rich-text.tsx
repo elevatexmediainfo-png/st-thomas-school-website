@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 // Output is built from React elements only: no HTML from the database is ever injected.
 //   # / ## / ### headings, - or * bullet lists, 1. numbered lists, > quotes, --- divider,
 //   **bold**, *italic*, [link text](https://...), ![alt text](https://image-url) on its own line,
+//   @video(https://www.youtube.com/watch?v=...) on its own line embeds a YouTube video,
 //   blank line = new paragraph.
 
 export function safeHref(value: string): string | null {
@@ -47,6 +48,7 @@ type Block =
   | { kind: "ul" | "ol"; items: string[] }
   | { kind: "quote"; text: string }
   | { kind: "img"; alt: string; src: string }
+  | { kind: "video"; id: string }
   | { kind: "hr" };
 
 export function parseRichText(source: string | null | undefined): Block[] {
@@ -59,10 +61,13 @@ export function parseRichText(source: string | null | undefined): Block[] {
     if (!line) { flush(); continue; }
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     const image = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(line);
+    const video = /^@video\((\S+)\)$/.exec(line);
+    const videoId = video ? youtubeId(video[1]) : null;
     const bullet = /^[-*]\s+(.*)$/.exec(line);
     const numbered = /^\d+[.)]\s+(.*)$/.exec(line);
     if (heading) { flush(); blocks.push({ kind: "h", level: (heading[1].length + 1) as 2 | 3 | 4, text: heading[2] }); }
     else if (image) { flush(); blocks.push({ kind: "img", alt: image[1], src: image[2] }); }
+    else if (videoId) { flush(); blocks.push({ kind: "video", id: videoId }); }
     else if (/^(-{3,}|\*{3,})$/.test(line)) { flush(); blocks.push({ kind: "hr" }); }
     else if (bullet || numbered) {
       flush();
@@ -78,6 +83,18 @@ export function parseRichText(source: string | null | undefined): Block[] {
   return blocks;
 }
 
+// Only YouTube is embedded (privacy-enhanced domain); the ID is strictly validated.
+export function youtubeId(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.replace(/^www\./, "");
+    const id = host === "youtu.be" ? url.pathname.slice(1) : host === "youtube.com" ? (url.searchParams.get("v") ?? url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] ?? "") : "";
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 function renderBlock(block: Block, key: string): ReactNode {
   switch (block.kind) {
     case "h": { const Tag = `h${block.level}` as "h2" | "h3" | "h4"; return <Tag key={key}>{inline(block.text, key)}</Tag>; }
@@ -86,6 +103,7 @@ function renderBlock(block: Block, key: string): ReactNode {
     case "ol": return <ol key={key}>{block.items.map((item, i) => <li key={i}>{inline(item, `${key}-${i}`)}</li>)}</ol>;
     case "quote": return <blockquote key={key}>{inline(block.text, key)}</blockquote>;
     case "hr": return <hr key={key} />;
+    case "video": return <div key={key} className="rich-video"><iframe src={`https://www.youtube-nocookie.com/embed/${block.id}`} title="Embedded video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
     case "img": {
       const src = safeHref(block.src);
       // eslint-disable-next-line @next/next/no-img-element -- CMS images come from arbitrary approved hosts.

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 import { LeadershipPage } from "@/components/leadership-pages";
-export const metadata: Metadata = { title: "Leadership & Management | St. Thomas English School", description: "Messages and introductions from our school leadership and management." };
+export async function generateMetadata(): Promise<Metadata> {
+  return buildMetadata("/leadership", { title: "Leadership & Management", description: "Messages and introductions from our school leadership and management." });
+}
 export default function Page() { return <LeadershipPage />; }

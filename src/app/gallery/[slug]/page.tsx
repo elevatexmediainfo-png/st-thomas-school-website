@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
+import { plainText } from "@/lib/rich-text";
 import { notFound } from "next/navigation";
 import { GalleryDetailPage } from "@/components/gallery-pages";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +12,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: GalleryRouteProps): Promise<Metadata> {
   const { slug } = await params;
   const album = await prisma.galleryAlbum.findFirst({ where: { slug, status: "PUBLISHED" }, include: { photos: { where: { status: "PUBLISHED" }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } } });
-  return { title: album ? `${album.title} | Gallery` : "Gallery album | St. Thomas English School, Ruabandha, Bhilai.", description: album?.description ?? "Gallery album placeholder." };
+  if (!album) return { title: "Album not found", robots: { index: false } };
+  return buildMetadata(`/gallery/${slug}`, { title: album.title, description: album.description || `Photos: ${album.title}`, image: album.coverImage || album.photos[0]?.imageUrl });
 }
 
 export default async function GalleryDetailRoute({ params }: GalleryRouteProps) {

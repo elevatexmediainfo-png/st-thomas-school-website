@@ -33,6 +33,8 @@ const tools: { label: string; title: string; apply: (selected: string) => string
   { label: "Link", title: "Link", apply: (t) => `[${t || "link text"}](https://)` },
   { label: "Quote", title: "Quote", apply: (t) => `\n> ${t || "Quote"}\n` },
   { label: "Card", title: "Card heading (for card layouts)", apply: (t) => `\n### ${t || "Card title"}\nCard text\n` },
+  { label: "Image", title: "Image (paste an image link from the Media Library)", apply: (t) => `\n![${t || "Describe the image"}](https://)\n` },
+  { label: "Video", title: "YouTube video", apply: (t) => `\n@video(${t || "https://www.youtube.com/watch?v="})\n` },
 ];
 
 // Simple, safe rich-text editor: a formatting toolbar over a textarea, with live preview.

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 import { connection } from "next/server";
 import Link from "next/link";
 import { SiteFooter } from "@/components/home-sections";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/prisma";
 
-export const metadata: Metadata = {
-	title: "Achievements | St. Thomas English School, Ruabandha, Bhilai.",
-	description: "Published achievements from St. Thomas English School.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildMetadata("/achievements", { title: "Achievements", description: "Published achievements from St. Thomas English School." });
+}
 
 export default async function AchievementsPage() {
 	await connection();

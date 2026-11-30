@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 import { connection } from "next/server";
 import { ContactPage } from "@/components/contact-page";
 import { SiteFooter } from "@/components/home-sections";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/prisma";
 
-export const metadata: Metadata = {
-  title: "Contact | St. Thomas English School, Ruabandha, Bhilai.",
-  description: "Contact St. Thomas English School, Ruabandha, Bhilai. in Ruabandha, Bhilai, Chhattisgarh.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildMetadata("/contact", { title: "Contact", description: "Contact St. Thomas English School, Ruabandha, Bhilai. in Ruabandha, Bhilai, Chhattisgarh." });
+}
 
 export default async function ContactRoute() {
   await connection();

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
+import { plainText } from "@/lib/rich-text";
 import { notFound } from "next/navigation";
 import { getPublishedNotice, NoticeDetailPage } from "@/components/news-events-pages";
 
@@ -9,7 +11,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: NoticeRouteProps): Promise<Metadata> {
   const { slug } = await params;
   const notice = await getPublishedNotice(slug);
-  return { title: notice ? `${notice.title} | Notices` : "Notice | St. Thomas English School, Ruabandha, Bhilai.", description: notice?.description ?? "Published school notice detail." };
+  if (!notice) return { title: "Notice not found", robots: { index: false } };
+  return buildMetadata(`/news/notices/${slug}`, { title: notice.title, description: notice.description || plainText(notice.content, 160), image: notice.imageUrl, type: "article" });
 }
 
 export default async function NoticeDetailRoute({ params }: NoticeRouteProps) {

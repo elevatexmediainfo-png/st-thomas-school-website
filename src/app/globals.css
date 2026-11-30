@@ -1631,3 +1631,7 @@ h1 em, h2 em { color: var(--coral); font-style: italic; }
 .admin-library-picker-head { align-items: center; display: flex; justify-content: space-between; }
 button.admin-media-tile { cursor: pointer; font: inherit; padding: 0; text-align: left; }
 .admin-dropzone.is-dragging { border-color: var(--coral); background: #fdf1ec; }
+.rich-video { aspect-ratio: 16 / 9; margin: 1.6em 0; max-width: 760px; }
+.rich-video iframe { border: 0; height: 100%; width: 100%; }
+.rich-video { aspect-ratio: 16 / 9; margin: 1.6em 0; max-width: 760px; }
+.rich-video iframe { border: 0; height: 100%; width: 100%; }
