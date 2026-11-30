@@ -156,25 +156,6 @@ export async function removeEnquiry(form: FormData) {
 	redirect("/admin/admissions/enquiries?result=deleted");
 }
 
-export async function saveContactInformation(form: FormData) {
-	await requireAdmin();
-	const email = optional(form, "email");
-	const links = ["websiteUrl", "mapLink", "instagramUrl", "facebookUrl", "youtubeUrl"].map((key) => [key, optional(form, key)] as const);
-	if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect("/admin/contact?error=email");
-	for (const [key, value] of links) {
-		if (!value) continue;
-		try {
-			const url = new URL(value);
-			if (url.protocol !== "https:") redirect(`/admin/contact?error=${key}`);
-		} catch {
-			redirect(`/admin/contact?error=${key}`);
-		}
-	}
-	const data = { schoolName: optional(form, "schoolName"), address: optional(form, "address"), phone: optional(form, "phone"), email, mapLink: optional(form, "mapLink"), websiteUrl: optional(form, "websiteUrl"), instagramUrl: optional(form, "instagramUrl"), facebookUrl: optional(form, "facebookUrl"), youtubeUrl: optional(form, "youtubeUrl") };
-	await prisma.schoolSetting.upsert({ where: { id: "school" }, create: { id: "school", ...data }, update: data });
-	for (const path of ["/", "/contact"]) revalidatePath(path);
-	redirect("/admin/contact?result=saved");
-}
 
 // Kept for compatibility; all public enquiries go through the validated, rate-limited handler.
 export async function submitAdmissionEnquiry(form: FormData) {

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { SiteFooter } from "@/components/home-sections";
 import { SiteHeader } from "@/components/site-header";
-import { administrationContent } from "@/content/home-content";
+import { getPublishedLeadership } from "@/lib/leadership";
+import { LeadershipPreview } from "@/components/leadership-profiles";
 import { prisma } from "@/lib/prisma";
 import { $Enums } from "@/generated/prisma/client";
 
@@ -37,9 +38,17 @@ function AdministrationLinksCta() {
   return <section className="administration-links-cta"><div className="container"><p className="eyebrow">Continue exploring</p><h2>Meet the people<br /><em>behind the work.</em></h2><Link className="button button-dark" href="/administration/faculty-staff">Faculty &amp; staff <span aria-hidden="true">↗</span></Link></div></section>;
 }
 
-export function AdministrationOverviewPage() {
-  const content = administrationContent.overview;
-  return <AdministrationLayout title={content.title} description={content.description} current="Overview" eyebrow="School administration"><AdministrationIntro eyebrow="01 / An overview" title={<>Leadership with<br /><em>purpose and care.</em></>} description="Administrative structures are designed to support a positive, organised and student-focused school environment."><div className="administration-overview-grid">{content.sections.map(([title, description], index) => <article className="administration-info-card" key={title}><span>0{index + 1}</span><h3>{title}</h3><p>{description}</p></article>)}</div></AdministrationIntro><section className="administration-highlight-band"><div className="container"><p className="eyebrow light">02 / Working together</p><h2>Many roles,<br /><em>one community.</em></h2><p>Explore messages and introductions from our school leadership.</p></div></section><Link className="button button-outline-dark" href="/leadership">Meet our leadership</Link><AdministrationLinksCta /></AdministrationLayout>;
+export async function AdministrationOverviewPage() {
+  await connection();
+  const [leadership, groups] = await Promise.all([
+    getPublishedLeadership(),
+    prisma.facultyMember.groupBy({ by: ["category"], where: { status: $Enums.PublicationStatus.PUBLISHED }, _count: true }),
+  ]);
+  return <AdministrationLayout title="School administration." description="The leadership, management and staff of the school." current="Overview" eyebrow="School administration">
+    <LeadershipPreview profiles={leadership} />
+    {groups.length > 0 && <AdministrationIntro eyebrow="Faculty & staff" title={<>People who help<br /><em>learning happen.</em></>} description="Our teaching and support staff, published by the school."><div className="administration-overview-grid">{groups.map((group) => <article className="administration-info-card" key={group.category}><span>{group._count}</span><h3>{facultyCategoryLabels[group.category] ?? group.category}</h3><Link className="text-link" href="/administration/faculty-staff">View <span aria-hidden="true">↗</span></Link></article>)}</div></AdministrationIntro>}
+    <AdministrationLinksCta />
+  </AdministrationLayout>;
 }
 
 export function PrincipalAdministrationPage() { return <LeadershipPage role="PRINCIPAL" />; }
@@ -48,9 +57,8 @@ export function ManagementPage() { return <LeadershipPage />; }
 
 export async function FacultyStaffPage() {
   await connection();
-  const content = administrationContent.facultyStaff;
-  const members = await prisma.facultyMember.findMany({ where: { status: $Enums.PublicationStatus.PUBLISHED }, orderBy: [{ category: "asc" }, { sortOrder: "asc" }] });
+  const members = await prisma.facultyMember.findMany({ where: { status: $Enums.PublicationStatus.PUBLISHED }, orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { fullName: "asc" }] });
   const categories = (Object.keys(facultyCategoryLabels) as Array<keyof typeof facultyCategoryLabels>).map((category) => ({ category, label: facultyCategoryLabels[category], members: members.filter((member) => member.category === category) }));
-  const hasMembers = members.length > 0;
-  return <AdministrationLayout title={content.title} description={content.description} current="Faculty & Staff"><AdministrationIntro eyebrow="01 / Faculty directory" title={<>People who help<br /><em>learning happen.</em></>} description="Faculty and staff details are published by the school through the admin panel.">{hasMembers ? <div className="faculty-category-grid">{categories.filter((group) => group.members.length).map((group) => <section className="faculty-category" key={group.category}><h3>{group.label}</h3>{group.members.map((member) => <div className="faculty-card" key={member.id}><div className="faculty-photo-placeholder" role="img" aria-label={member.photoUrl ? member.photoAlt || `${member.fullName} photo` : "Faculty photo placeholder"} style={member.photoUrl ? { backgroundImage: `url(${member.photoUrl})`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>{!member.photoUrl && <span>Photo<br />placeholder</span>}</div><div><strong>{member.fullName}</strong><small>{member.designation}</small>{member.subject && <small>Subject: {member.subject}</small>}{member.department && <small>Department: {member.department}</small>}{member.qualification && <small>Qualification: {member.qualification}</small>}</div></div>)}</section>)}</div> : <div className="faculty-category-grid">{content.categories.map((category) => <section className="faculty-category" key={category.title}><h3>{category.title}</h3><div className="faculty-card"><div className="faculty-photo-placeholder" role="img" aria-label={`${category.title} photo placeholder`}><span>Photo<br />placeholder</span></div><div><p className="eyebrow">Editable profile</p><strong>Name placeholder</strong><small>Designation to be updated</small><small>{category.department}</small></div></div></section>)}</div>}</AdministrationIntro></AdministrationLayout>;
+  const thumb = (url: string) => url.includes("/image/upload/") ? url.replace("/image/upload/", "/image/upload/c_fill,g_face,w_320,h_400,q_auto,f_auto/") : url;
+  return <AdministrationLayout title="The people who support school life." description="Teaching faculty, coordinators and staff of the school." current="Faculty & Staff"><AdministrationIntro eyebrow="Faculty directory" title={<>People who help<br /><em>learning happen.</em></>} description="Faculty and staff details are published by the school.">{members.length ? <div className="faculty-category-grid">{categories.filter((group) => group.members.length).map((group) => <section className="faculty-category" key={group.category}><h3>{group.label}</h3>{group.members.map((member) => <div className="faculty-card" key={member.id}><div className="faculty-photo-placeholder" role="img" aria-label={member.photoUrl ? member.photoAlt || `${member.fullName} photo` : `${member.fullName}`} style={member.photoUrl ? { backgroundImage: `url("${thumb(member.photoUrl).replaceAll('"', "%22")}")`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>{!member.photoUrl && <span aria-hidden="true">{member.fullName.split(/\s+/).map((part) => part[0]).slice(0, 2).join("")}</span>}</div><div><strong>{member.fullName}</strong><small>{member.designation}</small>{member.subject && <small>Subject: {member.subject}</small>}{member.department && <small>Department: {member.department}</small>}{member.qualification && <small>Qualification: {member.qualification}</small>}{member.experience && <small>Experience: {member.experience}</small>}</div></div>)}</section>)}</div> : <p className="home-content-empty">Faculty and staff profiles will be published here by the school.</p>}</AdministrationIntro></AdministrationLayout>;
 }

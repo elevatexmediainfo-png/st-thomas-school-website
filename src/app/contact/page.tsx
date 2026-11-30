@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo";
 import { connection } from "next/server";
 import { ContactPage } from "@/components/contact-page";
 import { SiteFooter } from "@/components/home-sections";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/prisma";
+import { buildMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata("/contact", { title: "Contact", description: "Contact St. Thomas English School, Ruabandha, Bhilai. in Ruabandha, Bhilai, Chhattisgarh." });
+  return buildMetadata("/contact", { title: "Contact", description: "Address, phone, email, office timings and map for St. Thomas English School, Ruabandha, Bhilai, Chhattisgarh." });
 }
 
 export default async function ContactRoute() {
   await connection();
-  const settings = await prisma.schoolSetting.findUnique({ where: { id: "school" }, select: { schoolName: true, address: true, phone: true, email: true, mapLink: true, websiteUrl: true, instagramUrl: true, facebookUrl: true, youtubeUrl: true } });
-  return <div id="top"><SiteHeader /><ContactPage settings={settings} /><SiteFooter /></div>;
+  const admissions = await prisma.admissionSetting.findUnique({ where: { id: "admissions" }, select: { isPublished: true, availableClasses: true } });
+  const classes = admissions?.isPublished && Array.isArray(admissions.availableClasses) ? admissions.availableClasses.filter((c): c is string => typeof c === "string") : [];
+  return <div id="top"><SiteHeader /><ContactPage classes={classes} /><SiteFooter /></div>;
 }

@@ -1,18 +1,42 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminFeedback } from "@/components/admin-feedback";
+import { AdminMediaField } from "@/components/admin-media-field";
+import { SubmitButton } from "@/components/admin-ui";
+import { requireAdmin } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
 import { updateSchoolSettings } from "./settings-actions";
-import { academicProgramsContent, schoolContent } from "@/content/home-content";
 
-export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ status?: string; error?: string }> }) {
-	const session = await auth();
-	if (!session?.user || session.user.role !== "SUPER_ADMIN") redirect("/admin");
-	const feedback = await searchParams;
-	const settings = await prisma.schoolSetting.findUnique({ where: { id: "school" } });
-	const jsonValue = (value: unknown) => value && typeof value === "object" && "value" in value ? String(value.value ?? "") : "";
-	const extraSettings = settings?.extraSettings && typeof settings.extraSettings === "object" && !Array.isArray(settings.extraSettings) ? settings.extraSettings as { academicPrograms?: unknown } : {};
-	const academicProgramsValue = Array.isArray(extraSettings.academicPrograms) ? extraSettings.academicPrograms.flatMap((item) => item && typeof item === "object" && "name" in item && typeof item.name === "string" ? [item.name] : []).join("\n") : academicProgramsContent.programs.map((program) => program.name).join("\n");
-	return <AdminShell title="School Settings" description="Manage editable school information and contact settings.">{feedback.status === "saved" && <p className="admin-feedback success" role="status">Settings saved successfully.</p>}{feedback.error && <p className="admin-feedback error" role="alert">Please correct the highlighted setting error: {feedback.error}.</p>}<p className="admin-form-note">Manage leadership in the <Link href="/admin/principal">Principal editor</Link> or <Link href="/admin/leadership">Leadership &amp; Management editor</Link>.</p><form className="admin-form" action={updateSchoolSettings}><div className="admin-form-grid"><label>School name<input name="schoolName" defaultValue={settings?.schoolName ?? schoolContent.schoolName}/></label><label>Phone<input name="phone" defaultValue={settings?.phone ?? schoolContent.phone}/></label><label>Email<input name="email" type="email" defaultValue={settings?.email ?? schoolContent.email}/></label><label>WhatsApp number<input name="whatsappNumber" defaultValue={settings?.whatsappNumber ?? ""}/></label><label>Google Maps URL<input name="mapLink" defaultValue={settings?.mapLink ?? ""}/></label><label>School history<textarea name="schoolHistory" rows={9} defaultValue={settings?.schoolHistory ?? schoolContent.schoolHistory}/></label><label>About School<textarea name="aboutSchool" rows={7} defaultValue={settings?.aboutSchool ?? schoolContent.aboutSchool}/></label><label>Vision<textarea name="vision" rows={6} defaultValue={settings?.vision ?? schoolContent.vision}/></label><label>Mission<textarea name="mission" rows={10} defaultValue={settings?.mission ?? schoolContent.mission}/></label><label>Motto<input name="motto" defaultValue={settings?.motto ?? schoolContent.motto}/></label><label>Motto supporting text<textarea name="mottoSupportText" rows={5} defaultValue={settings?.mottoSupportText ?? schoolContent.mottoSupportText}/></label><label>Sports message<textarea name="sportsMessage" rows={7} defaultValue={settings?.sportsMessage ?? ""}/></label><label>Sports message author name<input name="sportsMessageAuthorName" defaultValue={settings?.sportsMessageAuthorName ?? ""}/></label><label>Sports message author role<input name="sportsMessageAuthorRole" defaultValue={settings?.sportsMessageAuthorRole ?? ""}/></label><label>Footer text<textarea name="footerText" rows={4} defaultValue={settings?.footerText ?? ""}/></label><label>Address<textarea name="address" rows={3} defaultValue={settings?.address ?? ""}/></label><label>Working hours<textarea name="workingHours" rows={3} defaultValue={jsonValue(settings?.workingHours)}/></label><label>Social media links<textarea name="socialLinks" rows={4} defaultValue={jsonValue(settings?.socialLinks)} placeholder="One confirmed URL per line"/></label><label>Other editable settings<textarea name="extraSettings" rows={4} defaultValue={jsonValue(settings?.extraSettings)}/></label><label>Academic Programs (one name per line)<textarea name="academicPrograms" rows={5} defaultValue={academicProgramsValue}/></label></div><div className="admin-form-actions"><button className="button button-dark">Save settings</button></div></form></AdminShell>;
+export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ result?: string; error?: string }> }) {
+  await requireAdmin("settings");
+  const [query, s] = await Promise.all([searchParams, prisma.schoolSetting.findUnique({ where: { id: "school" } })]);
+  return <AdminShell title="Site Settings" description="School identity, logo, header, footer and the announcement bar. Visible on every page.">
+    <AdminFeedback result={query.result} error={query.error} />
+    <p className="admin-form-note" style={{ margin: "16px auto 0", maxWidth: 1176, padding: "0 24px" }}>Other settings: <Link href="/admin/contact">Contact details</Link> · <Link href="/admin/school-information">About-school content</Link> · <Link href="/admin/navigation">Menus</Link> · <Link href="/admin/seo">SEO</Link> · <Link href="/admin/users">Users &amp; roles</Link></p>
+    <form className="admin-form admin-card" action={updateSchoolSettings}>
+      <h2>School identity</h2>
+      <div className="admin-form-grid">
+        <label>School name<input name="schoolName" required maxLength={160} defaultValue={s?.schoolName ?? ""} /></label>
+        <label>Tagline (under the name)<input name="tagline" maxLength={160} defaultValue={s?.tagline ?? ""} /></label>
+        <label>Affiliation / recognition line (top bar — only verified details)<input name="affiliationText" maxLength={200} defaultValue={s?.affiliationText ?? ""} placeholder="Leave empty if not confirmed" /></label>
+      </div>
+      <div className="admin-form-grid">
+        <AdminMediaField label="Logo" urlName="logoUrl" keyName="logoKey" altName="logoAlt" initialUrl={s?.logoUrl} initialKey={s?.logoKey} placement="Header, footer and admin panel" recommendedDimensions="512 × 512 px" aspectRatio="1:1 (square)" guidance="Transparent PNG of the school crest. Leave empty to keep the current logo." />
+        <AdminMediaField label="Favicon (browser tab icon)" urlName="faviconUrl" keyName="faviconKey" altName="faviconAlt" initialUrl={s?.faviconUrl} initialKey={s?.faviconKey} placement="Browser tab and bookmarks" recommendedDimensions="512 × 512 px" aspectRatio="1:1" guidance="Simple square icon. Leave empty to keep the current icon." />
+      </div>
+      <h2>Footer</h2>
+      <div className="admin-form-grid">
+        <label>Footer text<textarea name="footerText" rows={2} maxLength={500} defaultValue={s?.footerText ?? ""} /></label>
+        <label>Copyright line<input name="copyrightText" maxLength={200} defaultValue={s?.copyrightText ?? ""} placeholder={`© ${new Date().getFullYear()} ${s?.schoolName ?? ""}`} /></label>
+      </div>
+      <h2>Announcement bar</h2>
+      <p className="admin-form-note">A short coloured message above the header on every page, e.g. “Admissions open for 2027-28”.</p>
+      <div className="admin-form-grid">
+        <label>Announcement text<input name="announcementText" maxLength={300} defaultValue={s?.announcementText ?? ""} /></label>
+        <label>Announcement link (optional)<input name="announcementLink" maxLength={500} placeholder="/admissions" defaultValue={s?.announcementLink ?? ""} /></label>
+      </div>
+      <label className="admin-checkboxes"><input type="checkbox" name="announcementEnabled" defaultChecked={s?.announcementEnabled ?? false} /> Show the announcement bar</label>
+      <div className="admin-form-actions"><SubmitButton>Save settings</SubmitButton></div>
+    </form>
+  </AdminShell>;
 }
