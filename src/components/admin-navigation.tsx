@@ -4,47 +4,37 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-const links = [
-	["Dashboard", "/admin"],
-	["Website Content", "/admin/school-information"],
-	["Principal", "/admin/principal"],
-	["Leadership & Management", "/admin/leadership"],
-	["Academics", "/admin/academics"],
-	["Facilities", "/admin/facilities"],
-	["Faculty & Staff", "/admin/faculty"],
-	["News", "/admin/news"],
-	["Notices", "/admin/notices"],
-	["Events", "/admin/events"],
-	["Achievements", "/admin/achievements"],
-	["Gallery", "/admin/gallery"],
-	["Admissions", "/admin/admissions"],
-	["Admission Enquiries", "/admin/admissions/enquiries"],
-	["Contact", "/admin/contact"],
-	["Settings", "/admin/settings"],
+type Area = "content" | "admissions" | "enquiries" | "settings" | "users" | "media";
+type NavLink = [label: string, href: string, area: Area | null];
+
+const groups: { label: string; links: NavLink[] }[] = [
+	{ label: "Overview", links: [["Dashboard", "/admin", null]] },
+	{ label: "Website", links: [["Homepage Builder", "/admin/home-builder", "content"], ["Pages", "/admin/pages", "content"], ["Navigation Menu", "/admin/navigation", "content"], ["Website Content", "/admin/school-information", "content"], ["Media Library", "/admin/media", "media"], ["SEO", "/admin/seo", "content"]] },
+	{ label: "School", links: [["Principal", "/admin/principal", "content"], ["Leadership & Management", "/admin/leadership", "content"], ["Faculty & Staff", "/admin/faculty", "content"], ["Academics", "/admin/academics", "content"], ["Subjects", "/admin/subjects", "content"], ["Academic Calendar", "/admin/academic-calendar", "content"], ["Facilities", "/admin/facilities", "content"], ["Sports", "/admin/sports", "content"], ["Co-curricular Activities", "/admin/co-curricular", "content"]] },
+	{ label: "Updates", links: [["News", "/admin/news", "content"], ["Notices", "/admin/notices", "content"], ["Events", "/admin/events", "content"], ["School Calendar", "/admin/calendar", "content"], ["Gallery", "/admin/gallery", "content"], ["Achievements", "/admin/achievements", "content"], ["Downloads", "/admin/downloads", "content"]] },
+	{ label: "Admissions", links: [["Admissions Page", "/admin/admissions", "admissions"], ["Admission Enquiries", "/admin/admissions/enquiries", "enquiries"]] },
+	{ label: "Settings", links: [["Contact Details", "/admin/contact", "content"], ["Site Settings", "/admin/settings", "settings"], ["Users & Roles", "/admin/users", "users"], ["Activity Log", "/admin/activity", "users"]] },
 ];
 
-const existingToolLinks = [
-	["School Calendar", "/admin/calendar"],
-	["Subjects", "/admin/subjects"],
-	["Academic Calendar", "/admin/academic-calendar"],
-	["Co-curricular Activities", "/admin/co-curricular"],
-	["Sports", "/admin/sports"],
-	["Downloads", "/admin/downloads"],
-];
-
-export function AdminNavigation({ canManageSettings }: { canManageSettings: boolean }) {
+export function AdminNavigation({ areas }: { areas: Area[] }) {
 	const pathname = usePathname();
 	const [isOpen, setIsOpen] = useState(false);
-	const visibleLinks = links.filter(([label]) => label !== "Settings" || canManageSettings);
+	const allowed = (area: Area | null) => area === null || areas.includes(area);
+	const isCurrent = (href: string) => pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`) && !(href === "/admin/admissions" && pathname.startsWith("/admin/admissions/enquiries")));
 
 	return <>
 		<button className="admin-mobile-toggle" type="button" aria-expanded={isOpen} aria-controls="admin-navigation" onClick={() => setIsOpen((open) => !open)}>
 			{isOpen ? "Close menu" : "Menu"}
 		</button>
 		<nav id="admin-navigation" className={isOpen ? "is-open" : ""} aria-label="Admin navigation">
-			{visibleLinks.map(([label, href]) => <Link aria-current={pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)) ? "page" : undefined} href={href} key={href} onClick={() => setIsOpen(false)}>{label}</Link>)}
-			<p className="admin-navigation-label">Other tools</p>
-			{existingToolLinks.map(([label, href]) => <Link aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined} href={href} key={href} onClick={() => setIsOpen(false)}>{label}</Link>)}
+			{groups.map((group) => {
+				const links = group.links.filter(([, , area]) => allowed(area));
+				if (!links.length) return null;
+				return <div className="admin-nav-group" key={group.label}>
+					<p className="admin-navigation-label">{group.label}</p>
+					{links.map(([label, href]) => <Link aria-current={isCurrent(href) ? "page" : undefined} href={href} key={href} onClick={() => setIsOpen(false)}>{label}</Link>)}
+				</div>;
+			})}
 		</nav>
 	</>;
 }
