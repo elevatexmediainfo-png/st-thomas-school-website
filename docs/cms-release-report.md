@@ -1,8 +1,10 @@
 # CMS Upgrade — Release Report
 
-Date: 2026-11-30 · Branch: local `main`, 12 commits after `e7d7011`, **not pushed** · Production: **not migrated, not deployed**.
+Date: 2026-11-30 · Branch: `cms-upgrade` (PR #1) · Production database: **migrated 2026-11-30** (backup taken first) · Code: **not yet merged/deployed**.
 
-All work and testing ran against an isolated Neon **dev branch** (`ep-mute-mode-…`, copied from production). Production (`ep-autumn-glitter-…`) was never connected to. The dev branch shows production already has all 15 earlier migrations, including Leadership.
+All development and testing ran against an isolated Neon **dev branch** (`ep-mute-mode-…`, copied from the live branch).
+
+**Which database is live:** the website uses the Neon branch **production** (`ep-twilight-salad-…`). The database in `.env.local` (`ep-autumn-glitter-…`) is a different, older database (14 migrations, no Leadership table) and is *not* used by the live site.
 
 ## 1. What the school can now manage from the admin panel
 
@@ -105,12 +107,11 @@ Also checked:
 - PDFs are streamed through the website. If download traffic grows, enable "Allow delivery of PDF and ZIP files" in Cloudinary and serve them directly.
 - Three QA admin accounts (`qa-*@stthomas.test`) exist **only on the dev branch**.
 
-## 8. Deployment steps (not yet done)
+## 8. Deployment steps
 
-1. Back up production using your existing backup procedure.
-2. Check pending migrations with `npx prisma migrate status`, using the production `DATABASE_URL`. Expect 3 pending.
-3. Apply them with `npx prisma migrate deploy` against production. All 3 are additive.
-4. Push the code and deploy on Vercel. No new environment variables are needed (`SITE_URL` is optional).
-5. After deploying, sign in and set SEO → Website address. Review the Homepage Builder, Site Settings and Contact Details, then work through section 5.
+1. ✅ Done 2026-11-30: live database backed up (`backups/LIVE-prod-before-cms-20261130-1120.dump`, row counts verified against the live database).
+2. ✅ Done: the 3 migrations applied with `npx prisma migrate deploy --config prisma.live.config.ts`. Afterwards all data was unchanged (Events 44, Faculty 26, Albums 6 / Photos 79, Leadership 2, Enquiries 1), 0 failed migrations, and the live site still answered 200 on every page checked.
+3. Remaining: merge PR #1 so Vercel deploys the new code. No new environment variables are needed (`SITE_URL` is optional).
+4. After deploying, sign in and set SEO → Website address. Review the Homepage Builder, Site Settings and Contact Details, then work through section 5.
 
 Local development against the dev branch: `npm run dev:branch`. It refuses the production endpoint.
