@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { RichText } from "@/lib/rich-text";
 
@@ -41,19 +41,40 @@ const tools: { label: string; title: string; apply: (selected: string) => string
 export function RichTextEditor({ name, label, defaultValue, rows = 10, help, required }: { name: string; label: string; defaultValue?: string | null; rows?: number; help?: string; required?: boolean }) {
   const [value, setValue] = useState(defaultValue ?? "");
   const [preview, setPreview] = useState(false);
+  const [recovered, setRecovered] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  // Autosave: unsaved text is kept in this browser and offered back if the page is closed by accident.
+  const storageKey = useRef("");
+  useEffect(() => {
+    storageKey.current = `cms-autosave:${window.location.pathname}${window.location.search}:${name}`;
+    const saved = window.localStorage.getItem(storageKey.current);
+    const restore = saved !== null && saved !== (defaultValue ?? "") ? saved : null;
+    if (restore === null && saved !== null) window.localStorage.removeItem(storageKey.current);
+    const form = area.current?.form;
+    const clear = () => window.localStorage.removeItem(storageKey.current);
+    form?.addEventListener("submit", clear);
+    const timer = window.setTimeout(() => setRecovered(restore), 0);
+    return () => { form?.removeEventListener("submit", clear); window.clearTimeout(timer); };
+  }, [name, defaultValue]);
+  function update(next: string) {
+    setValue(next);
+    if (!storageKey.current) return;
+    if (next === (defaultValue ?? "")) window.localStorage.removeItem(storageKey.current);
+    else window.localStorage.setItem(storageKey.current, next);
+  }
   function apply(index: number) {
     const el = area.current;
     if (!el) return;
     const { selectionStart: start, selectionEnd: end } = el;
     const inserted = tools[index].apply(value.slice(start, end));
     const next = value.slice(0, start) + inserted + value.slice(end);
-    setValue(next);
+    update(next);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(start + inserted.length, start + inserted.length); });
   }
   return <div className="admin-rich-editor">
     <div className="admin-rich-editor-head"><span className="admin-rich-label">{label}</span><div className="admin-rich-toolbar" role="toolbar" aria-label={`${label} formatting`}>{tools.map((tool, i) => <button type="button" key={tool.title} title={tool.title} aria-label={tool.title} onClick={() => apply(i)} disabled={preview}>{tool.label}</button>)}<button type="button" className={preview ? "is-active" : ""} aria-pressed={preview} onClick={() => setPreview((p) => !p)}>{preview ? "Edit" : "Preview"}</button></div></div>
-    <textarea ref={area} name={name} rows={rows} value={value} required={required} onChange={(event) => setValue(event.target.value)} hidden={preview} aria-label={label} />
+    <textarea ref={area} name={name} rows={rows} value={value} required={required} onChange={(event) => update(event.target.value)} hidden={preview} aria-label={label} />
+    {recovered !== null && <p className="admin-feedback is-warning" role="status">Unsaved text from your last visit was found. <button type="button" className="admin-link-button" onClick={() => { update(recovered); setRecovered(null); }}>Restore it</button> <button type="button" className="admin-link-button" onClick={() => { window.localStorage.removeItem(storageKey.current); setRecovered(null); }}>Discard</button></p>}
     {preview && <div className="admin-rich-preview">{value.trim() ? <RichText source={value} /> : <p className="admin-form-note">Nothing to preview yet.</p>}</div>}
     {help && <p className="admin-form-note">{help}</p>}
   </div>;
